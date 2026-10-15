@@ -26,11 +26,13 @@ import { formatDateTime, formatNumber } from '../../utils/intl';
 import { useLanguage } from '../../context/LanguageContext';
 import XenaBotLoginModal from '../../components/admin/XenaBotLoginModal';
 import XenaBotPricingModal from '../../components/admin/XenaBotPricingModal';
+import CoinRechargePricingModal from '../../components/admin/CoinRechargePricingModal';
 
 const defaultForm = {
   supplierName: '',
   supplierCode: '',
   supplierType: 'api',
+  adapterType: '',
   baseUrl: '',
   authType: 'none',
   apiKey: '',
@@ -72,10 +74,12 @@ const glowSelectClass = 'h-10 rounded-lg border border-[color:rgb(var(--color-bo
 const compactActionBtnClass = 'h-8 rounded-lg px-2.5 text-[11px] gap-1';
 const supplierTypeLabels = { api: 'API', manual: 'يدوي', hybrid: 'مختلط' };
 const XENA_PROVIDER_CODE = 'xena-recharge';
+const COIN_RECHARGE_PROVIDER_CODE = 'coin-recharge';
 
 const isXenaSupplier = (supplier = {}) => String(
   supplier.supplierCode || supplier.code || supplier.providerCode || supplier.slug || ''
 ).trim().toLowerCase() === XENA_PROVIDER_CODE;
+const isCoinRechargeSupplier = (supplier = {}) => String(supplier.supplierCode || supplier.code || supplier.providerCode || supplier.slug || '').trim().toLowerCase() === COIN_RECHARGE_PROVIDER_CODE;
 
 const parseHeaders = (text) => String(text || '')
   .split('\n')
@@ -203,6 +207,8 @@ const AdminSuppliers = () => {
   const [xenaLoginSupplier, setXenaLoginSupplier] = useState(null);
   const [xenaPricingOpen, setXenaPricingOpen] = useState(false);
   const [xenaPricingSupplier, setXenaPricingSupplier] = useState(null);
+  const [coinRechargePricingOpen, setCoinRechargePricingOpen] = useState(false);
+  const [coinRechargePricingSupplier, setCoinRechargePricingSupplier] = useState(null);
 
   // ── Debug modal state ──────────────────────────────────────────────────────
   const [isDebugOpen, setIsDebugOpen] = useState(false);
@@ -283,6 +289,7 @@ const AdminSuppliers = () => {
     setXenaPricingSupplier(supplier);
     setXenaPricingOpen(true);
   };
+  const openCoinRechargePricing = (supplier) => { setCoinRechargePricingSupplier(supplier); setCoinRechargePricingOpen(true); };
 
   const openCreate = () => {
     setEditing(null);
@@ -593,6 +600,7 @@ const AdminSuppliers = () => {
                     </Button>
                   </>
                 ) : null}
+                {isCoinRechargeSupplier(row) ? <Button size="sm" className={compactActionBtnClass} variant="secondary" onClick={() => openCoinRechargePricing(row)}><CircleDollarSign className="h-3.5 w-3.5" />إعداد الشحن</Button> : null}
                 <Button size="sm" className={compactActionBtnClass} variant="outline" onClick={() => testConnection(row)} disabled={isTesting}>
                   <PlugZap className={`h-3.5 w-3.5 ${isTesting ? 'animate-pulse' : ''}`} />
                   اختبار الاتصال
@@ -670,6 +678,7 @@ const AdminSuppliers = () => {
                           </Button>
                         </>
                       ) : null}
+                      {isCoinRechargeSupplier(row) ? <Button size="sm" variant="secondary" onClick={() => openCoinRechargePricing(row)}><CircleDollarSign className="h-4 w-4" />إعداد الشحن</Button> : null}
                       <Button size="sm" variant="outline" onClick={() => testConnection(row)} disabled={isTesting}>
                         <PlugZap className={`h-4 w-4 ${isTesting ? 'animate-pulse' : ''}`} />
                         اختبار
@@ -786,6 +795,13 @@ const AdminSuppliers = () => {
               <option value="manual">يدوي</option>
               <option value="hybrid">مختلط</option>
             </select>
+            <label className="space-y-1">
+              <span className="text-xs text-[var(--color-text-muted)]">نوع التكامل</span>
+              <select className={glowSelectClass} value={form.adapterType || ''} onChange={(event) => setForm({ ...form, adapterType: event.target.value })}>
+                <option value="">التكامل الافتراضي</option>
+                <option value="canonical-b2b">Canonical B2B</option>
+              </select>
+            </label>
             <select className={glowSelectClass} value={form.authType} onChange={(event) => setForm({ ...form, authType: event.target.value })}>
               <option value="none">بدون توثيق</option>
               <option value="api_key">مفتاح API</option>
@@ -866,7 +882,10 @@ const AdminSuppliers = () => {
                   const innerData = (typeof balObj === 'object' && balObj !== null) ? balObj : {};
                   const deepData = (typeof innerData?.data === 'object' && innerData.data !== null) ? innerData.data : {};
 
-                  const balance = deepData?.user_balance ?? innerData?.balance ?? innerData?.user_balance ?? innerData?.remains ?? innerData?.credits ?? raw?.user_balance ?? 'N/A';
+                  const normalizedBalance = (typeof raw?.balance === 'string' || typeof raw?.balance === 'number')
+                    ? raw.balance
+                    : undefined;
+                  const balance = normalizedBalance ?? deepData?.user_balance ?? innerData?.balance ?? innerData?.user_balance ?? innerData?.remains ?? innerData?.credits ?? raw?.user_balance ?? 'N/A';
                   const parsedBalance = Number(balance);
                   const formattedBalance = Number.isFinite(parsedBalance)
                     ? new Intl.NumberFormat('en-US', {
@@ -876,6 +895,8 @@ const AdminSuppliers = () => {
                       }).format(parsedBalance)
                     : balance ?? 'N/A';
                   const currency = deepData?.user_currency ?? innerData?.currency ?? innerData?.user_currency ?? raw?.currency ?? '';
+                  const unit = raw?.unit ?? deepData?.unit ?? innerData?.unit ?? '';
+                  const balanceUnit = currency || unit;
                   const email = deepData?.user_email ?? innerData?.email ?? innerData?.user_email ?? raw?.email ?? '';
                   const userId = deepData?.user_id ?? deepData?.userId ?? innerData?.user_id ?? innerData?.userId ?? innerData?.username ?? raw?.user_id ?? '';
                   const plan = deepData?.plan ?? innerData?.plan ?? innerData?.plan_name ?? raw?.plan ?? '';
@@ -883,7 +904,7 @@ const AdminSuppliers = () => {
 
                   const cards = [
                     { label: 'الرصيد الحالي', value: formattedBalance, highlight: true },
-                    { label: 'العملة', value: currency },
+                    { label: currency ? 'العملة' : 'الوحدة', value: balanceUnit },
                     { label: 'البريد الإلكتروني', value: email },
                     { label: 'معرف الحساب', value: userId },
                     ...(plan ? [{ label: 'الخطة', value: plan }] : []),
@@ -1007,6 +1028,12 @@ const AdminSuppliers = () => {
         }}
         supplier={xenaPricingSupplier}
         suppliers={suppliers}
+        onSaved={load}
+      />
+      <CoinRechargePricingModal
+        isOpen={coinRechargePricingOpen}
+        onClose={() => { setCoinRechargePricingOpen(false); setCoinRechargePricingSupplier(null); }}
+        supplier={coinRechargePricingSupplier}
         onSaved={load}
       />
     </div>

@@ -483,6 +483,9 @@ const normaliseUser = (u) => {
     permissions: Array.isArray(u.permissions) ? u.permissions.map((item) => String(item || '').trim()).filter(Boolean) : [],
     twoFactorEnabled: Boolean(u.twoFactorEnabled ?? u.isTwoFactorEnabled),
     isTwoFactorEnabled: Boolean(u.isTwoFactorEnabled ?? u.twoFactorEnabled),
+    isApiEnabled: Boolean(u.isApiEnabled),
+    whitelistIps: Array.isArray(u.whitelistIps) ? u.whitelistIps : [],
+    webhookUrl: u.webhookUrl || null,
   };
 };
 
@@ -1024,6 +1027,7 @@ const normaliseProvider = (p) => {
     // Name & code
     supplierName: p.name || p.supplierName || '',
     supplierCode: p.slug || p.supplierCode || '',
+    adapterType: p.adapterType || '',
     name: p.name || p.supplierName || '',
     // API config
     baseUrl: p.baseUrl || '',
@@ -1072,6 +1076,8 @@ const providerToBE = (fe) => {
   // Slug
   const slug = fe.supplierCode || fe.slug;
   if (slug !== undefined) body.slug = slug;
+
+  if (fe.adapterType !== undefined) body.adapterType = String(fe.adapterType || '').trim() || null;
 
   // Base URL
   if (fe.baseUrl !== undefined) body.baseUrl = fe.baseUrl;
@@ -1572,7 +1578,7 @@ const realApi = {
       }
       // Token captured from callback redirect — fetch profile
       setStoredAuthTokens(token, null);
-      const res = await http.get('/users/me');
+      const res = await http.get('/me');
       const user = normaliseUser(unwrap(res));
       return { user, token };
     },
@@ -1615,6 +1621,9 @@ const realApi = {
       const res = await http.get('/users/me');
       return normaliseUser(unwrap(res));
     },
+
+    generateApiToken: async () => unwrap(await http.post('/me/api-token')),
+    updateApiSettings: async (payload) => unwrap(await http.patch('/me/api-settings', payload)),
 
     refreshSession: async () => {
       const refreshToken = getStoredRefreshToken();
@@ -1897,7 +1906,13 @@ const realApi = {
     listProviderProducts: async (providerId) => {
       const res = await http.get(`/admin/provider-products/${providerId}`);
       const data = unwrap(res);
-      const items = Array.isArray(data) ? data : (data?.providerProducts || []);
+      const items = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.providerProducts)
+          ? data.providerProducts
+          : Array.isArray(data?.products)
+            ? data.products
+            : [];
       return items.map((pp) => ({
         ...pp,
         id: pp._id || pp.id,
@@ -2102,6 +2117,24 @@ const realApi = {
       });
       const data = unwrap(res);
       return data?.config || data?.productConfig || data;
+    },
+
+    /** Independent synthetic coin-recharge product configuration. */
+    updateCoinRechargeProductConfig: async (id, payload) => {
+      const res = await http.patch(`/admin/providers/${id}/coin-recharge/product-config`, {
+        name: payload?.name,
+        unitPrice: payload?.unitPrice,
+        minCoins: payload?.minCoins,
+        maxCoins: payload?.maxCoins,
+        isActive: payload?.isActive,
+      });
+      const data = unwrap(res);
+      return data?.product || data;
+    },
+
+    getCoinRechargeHistory: async (id, page = 1) => {
+      const res = await http.get(`/admin/providers/${id}/coin-recharge/history`, { params: { page } });
+      return unwrap(res);
     },
 
     /**
@@ -2442,6 +2475,7 @@ const realApi = {
       if (updates.coins !== undefined) body.coins = Number(updates.coins);
       if (updates.balance !== undefined) body.balance = Number(updates.balance);
       if (updates.currentBalance !== undefined) body.currentBalance = Number(updates.currentBalance);
+      if (updates.isApiEnabled !== undefined) body.isApiEnabled = Boolean(updates.isApiEnabled);
 
       const isSelf = actorContext?.id === userId;
       const url = isSelf ? '/users/me' : `/admin/users/${userId}`;
