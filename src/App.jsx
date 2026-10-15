@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import FloatingWhatsApp from './components/ui/FloatingWhatsApp';
 import MobileBottomNav from './components/layout/MobileBottomNav';
+import AdminBottomNav from './components/layout/AdminBottomNav';
 import RouteWarmup from './components/app/RouteWarmup';
 import SessionBootstrap from './components/app/SessionBootstrap';
 import { LanguageProvider } from './context/LanguageContext';
@@ -431,6 +432,7 @@ function App() {
           <BrowserRouter>
             <AnimatedAppRoutes />
             <MobileBottomNav />
+            <AdminBottomNav />
             <FloatingWhatsApp />
           </BrowserRouter>
         </ToastProvider>

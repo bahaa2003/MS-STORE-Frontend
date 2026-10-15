@@ -38,6 +38,42 @@ import { PERMISSIONS, hasPermission } from '../../utils/permissions';
 
 const OrderDetailsDrawer = lazy(() => import('../../components/orders/OrderDetailsDrawer'));
 
+const isDatabaseOrderId = (value) => /^[a-f\d]{24}$/i.test(String(value || '').trim());
+
+const matchesOrderReference = (order = {}, reference = '') => {
+  const normalizedReference = String(reference || '').trim();
+  if (!normalizedReference) return false;
+
+  return [
+    order.id,
+    order._id,
+    order.orderNumber,
+    order.internalOrderNumber,
+    order.siteOrderNumber,
+  ].some((value) => String(value || '').trim() === normalizedReference);
+};
+
+const getOrderErrorMessage = (error, isArabic, fallback) => {
+  const rawMessage = String(error?.message || '').trim();
+  const normalizedMessage = rawMessage.toLowerCase();
+  const status = Number(error?.status || error?.response?.status || 0);
+
+  if (status === 404 || /not found|غير موجود/.test(normalizedMessage)) {
+    return isArabic ? 'لم يتم العثور على الطلب المطلوب.' : 'The requested order was not found.';
+  }
+  if (status === 403 || /forbidden|permission|صلاح/.test(normalizedMessage)) {
+    return isArabic ? 'ليس لديك صلاحية لتنفيذ هذا الإجراء.' : 'You do not have permission to perform this action.';
+  }
+  if (/invalid\s*_?id|cast to objectid|objectid/.test(normalizedMessage)) {
+    return isArabic ? 'تعذر فتح الطلب لأن رقم المرجع غير صالح.' : 'The order reference is invalid.';
+  }
+  if (/network|timeout|failed to fetch|network error/.test(normalizedMessage)) {
+    return isArabic ? 'تعذر الاتصال بالخادم. حاول مرة أخرى.' : 'Unable to reach the server. Please try again.';
+  }
+
+  return rawMessage && rawMessage.length <= 120 ? rawMessage : fallback;
+};
+
 const SummaryCard = ({ icon: Icon, label, value, alert = false }) => (
   <Card className="admin-premium-stat p-2.5">
     <div className="flex items-start gap-2">
@@ -228,6 +264,7 @@ const AdminOrders = () => {
   const [syncingOrderId, setSyncingOrderId] = useState('');
   const [statusConfirm, setStatusConfirm] = useState(null);
   const deferredSearchTerm = useDeferredValue(searchTerm);
+  const reportedInvalidReference = useRef('');
 
   // ── Stable ref for store actions so they never appear in dep arrays ─────
   // Zustand actions from a persisted store can be new references after
@@ -361,25 +398,54 @@ const AdminOrders = () => {
     )[0] || resolvedOrder;
   }, [enrichedOrders, isArabic, products, selectedOrderId, selectedOrderRecord, users]);
 
+  const orderReferenceFromQuery = String(searchParams.get('orderId') || '').trim();
+
   useEffect(() => {
-    const orderIdFromQuery = String(searchParams.get('orderId') || '').trim();
-    if (!orderIdFromQuery) return;
+    if (!orderReferenceFromQuery) return;
+
+    // Links shared from older screens may contain the human order number
+    // (e.g. 30603) instead of MongoDB's internal ObjectId. Resolve it from
+    // the visible order list and never send that number to an ObjectId route.
+    const orderFromList = enrichedOrders.find((order) => (
+      matchesOrderReference(order, orderReferenceFromQuery)
+    ));
+    if (orderFromList) {
+      setSelectedOrderId(orderFromList.id);
+      setSelectedOrderRecord(orderFromList);
+      return undefined;
+    }
+
+    if (!isDatabaseOrderId(orderReferenceFromQuery)) {
+      setSelectedOrderId(null);
+      setSelectedOrderRecord(null);
+      if (reportedInvalidReference.current !== orderReferenceFromQuery) {
+        reportedInvalidReference.current = orderReferenceFromQuery;
+        addToast(
+          isArabic ? 'لم يتم العثور على طلب بهذا الرقم في الصفحة الحالية.' : 'No order with this reference was found on the current page.',
+          'warning'
+        );
+      }
+      return undefined;
+    }
 
     let isCurrent = true;
-    setSelectedOrderId(orderIdFromQuery);
-    void getOrderById(orderIdFromQuery)
+    setSelectedOrderId(orderReferenceFromQuery);
+    void getOrderById(orderReferenceFromQuery)
       .then((order) => {
         if (isCurrent && order) setSelectedOrderRecord(order);
       })
       .catch((error) => {
         if (!isCurrent) return;
-        addToast(error?.message || (isArabic ? 'تعذر تحميل تفاصيل الطلب' : 'Unable to load order details'), 'error');
+        addToast(
+          getOrderErrorMessage(error, isArabic, isArabic ? 'تعذر تحميل تفاصيل الطلب.' : 'Unable to load order details.'),
+          'error'
+        );
       });
 
     return () => {
       isCurrent = false;
     };
-  }, [addToast, getOrderById, isArabic, searchParams]);
+  }, [addToast, enrichedOrders, getOrderById, isArabic, orderReferenceFromQuery]);
 
   const formatCount = (value) => formatNumber(value, locale);
 
@@ -450,7 +516,10 @@ const AdminOrders = () => {
         nextStatus === 'rejected' ? 'info' : 'success'
       );
     } catch (error) {
-      addToast(error?.message || (isArabic ? 'تعذر تحديث حالة الطلب' : 'Unable to update order status'), 'error');
+      addToast(
+        getOrderErrorMessage(error, isArabic, isArabic ? 'تعذر تحديث حالة الطلب.' : 'Unable to update order status.'),
+        'error'
+      );
     } finally {
       setActionOrderId('');
     }
@@ -475,7 +544,10 @@ const AdminOrders = () => {
         synced ? 'success' : 'info'
       );
     } catch (error) {
-      addToast(error?.message || (isArabic ? 'تعذرت مزامنة حالة المورد' : 'Unable to sync supplier status'), 'error');
+      addToast(
+        getOrderErrorMessage(error, isArabic, isArabic ? 'تعذرت مزامنة حالة المورد.' : 'Unable to sync supplier status.'),
+        'error'
+      );
     } finally {
       setSyncingOrderId('');
     }
