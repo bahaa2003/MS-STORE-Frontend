@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import FloatingWhatsApp from './components/ui/FloatingWhatsApp';
+import MobileBottomNav from './components/layout/MobileBottomNav';
 import RouteWarmup from './components/app/RouteWarmup';
 import SessionBootstrap from './components/app/SessionBootstrap';
 import { LanguageProvider } from './context/LanguageContext';
@@ -425,6 +426,7 @@ function App() {
           <RouteWarmup />
           <BrowserRouter>
             <AnimatedAppRoutes />
+            <MobileBottomNav />
             <FloatingWhatsApp />
           </BrowserRouter>
         </ToastProvider>

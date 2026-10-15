@@ -130,59 +130,65 @@ const formatRelativeProductName = (product, isArabic) => (
   product?.nameAr || product?.name || (isArabic ? 'منتج غير معروف' : 'Unknown product')
 );
 
-const extractSupplierBalanceSnapshot = (payload = {}) => {
-  const raw = payload || {};
-  const balanceNode = raw?.balance;
-  const innerData = (typeof balanceNode === 'object' && balanceNode !== null) ? balanceNode : {};
-  const deepData = (typeof innerData?.data === 'object' && innerData.data !== null) ? innerData.data : {};
-  const responseData = (typeof raw?.data === 'object' && raw.data !== null) ? raw.data : {};
-  const responseResult = (typeof raw?.result === 'object' && raw.result !== null) ? raw.result : {};
-  const balanceCandidate = (
-    raw?.availableBalance
-    ?? raw?.currentBalance
-    ?? raw?.walletBalance
-    ?? raw?.amount
-    ?? deepData?.user_balance
-    ?? deepData?.balance
-    ?? deepData?.availableBalance
-    ?? deepData?.amount
-    ?? innerData?.balance
-    ?? innerData?.user_balance
-    ?? innerData?.remains
-    ?? innerData?.credits
-    ?? innerData?.availableBalance
-    ?? innerData?.amount
-    ?? raw?.user_balance
-    ?? raw?.remains
-    ?? raw?.credits
-    ?? responseData?.user_balance
-    ?? responseData?.balance
-    ?? responseData?.availableBalance
-    ?? responseData?.currentBalance
-    ?? responseData?.walletBalance
-    ?? responseData?.amount
-    ?? responseResult?.balance
-    ?? responseResult?.availableBalance
-    ?? responseResult?.amount
-    ?? (typeof balanceNode !== 'object' ? balanceNode : null)
-  );
-  const parsedBalance = Number(balanceCandidate);
+const BALANCE_KEYS = new Set([
+  'balance', 'availablebalance', 'currentbalance', 'walletbalance', 'userbalance',
+  'amount', 'credit', 'credits', 'creditbalance', 'availablecredit', 'funds',
+  'remains', 'remainingbalance', 'coins', 'coinbalance', 'value',
+]);
 
+const CURRENCY_KEYS = new Set(['currency', 'currencycode', 'balancecurrency', 'usercurrency', 'code']);
+
+const normalizeBalanceKey = (key) => String(key || '').replace(/[_\s-]/g, '').toLowerCase();
+
+const toFiniteBalance = (value) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+
+  const normalized = value
+    .replace(/[٬،]/g, '')
+    .replace(/,/g, '')
+    .replace(/[^\d.-]/g, '');
+  const parsed = Number(normalized);
+  return normalized && Number.isFinite(parsed) ? parsed : null;
+};
+
+const extractSupplierBalanceSnapshot = (payload = {}) => {
+  const directBalance = toFiniteBalance(payload);
+  if (directBalance !== null) {
+    return { balance: directBalance, rawBalance: payload, currency: '' };
+  }
+
+  const queue = [payload];
+  const visited = new Set();
+  let rawBalance = null;
+  let currency = '';
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || typeof current !== 'object' || visited.has(current)) continue;
+    visited.add(current);
+
+    for (const [key, value] of Object.entries(current)) {
+      const normalizedKey = normalizeBalanceKey(key);
+
+      if (!currency && CURRENCY_KEYS.has(normalizedKey) && typeof value !== 'object') {
+        currency = String(value || '').trim().toUpperCase();
+      }
+
+      if (rawBalance === null && BALANCE_KEYS.has(normalizedKey)) {
+        const parsed = toFiniteBalance(value);
+        if (parsed !== null) rawBalance = value;
+      }
+
+      if (value && typeof value === 'object') queue.push(value);
+    }
+  }
+
+  const parsedBalance = toFiniteBalance(rawBalance);
   return {
-    balance: Number.isFinite(parsedBalance) ? parsedBalance : null,
-    rawBalance: balanceCandidate ?? null,
-    currency: String(
-      deepData?.user_currency
-      ?? innerData?.currency
-      ?? innerData?.user_currency
-      ?? raw?.currency
-      ?? raw?.balanceCurrency
-      ?? responseData?.currency
-      ?? responseData?.currencyCode
-      ?? responseResult?.currency
-      ?? responseResult?.currencyCode
-      ?? ''
-    ).trim().toUpperCase(),
+    balance: parsedBalance,
+    rawBalance,
+    currency,
   };
 };
 
@@ -347,9 +353,16 @@ const AdminDashboard = () => {
         const nextBalances = rows
           .map((supplier) => {
             const result = resultsBySupplierId.get(String(supplier.id));
-            const snapshot = result?.status === 'fulfilled'
+            const liveSnapshot = result?.status === 'fulfilled'
               ? extractSupplierBalanceSnapshot(result.value)
-              : { balance: null, rawBalance: null, currency: '' };
+              : null;
+            // Some provider adapters include the last known balance in the
+            // provider list. Keep it as a fallback when the live endpoint
+            // returns an unsupported payload or is temporarily unavailable.
+            const cachedSnapshot = extractSupplierBalanceSnapshot(supplier);
+            const snapshot = liveSnapshot?.balance !== null
+              ? liveSnapshot
+              : cachedSnapshot;
 
             return {
               id: supplier.id,
