@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Boxes, ClipboardList, Coins, LayoutDashboard, Target } from 'lucide-react';
+import { Boxes, ClipboardList, Coins, LayoutDashboard, Users } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import useHideOnScroll from '../../hooks/useHideOnScroll';
@@ -18,7 +18,7 @@ const AdminBottomNav = () => {
 
   const items = useMemo(() => ([
     { to: '/admin/orders', label: isArabic ? 'إدارة الطلبات' : 'Orders', icon: ClipboardList, matches: ['/admin/orders'], accent: '216 180 90' },
-    { to: '/admin/target-requests', label: isArabic ? 'طلبات التارجت' : 'Target requests', icon: Target, matches: ['/admin/target-requests'], accent: '231 199 111' },
+    { to: '/admin/users', label: isArabic ? 'المستخدمين' : 'Users', icon: Users, matches: ['/admin/users'], accent: '231 199 111' },
     { to: '/admin/dashboard', label: isArabic ? 'لوحة التحكم' : 'Dashboard', icon: LayoutDashboard, matches: ['/admin/dashboard'], accent: '155 106 28' },
     { to: '/admin/products', label: isArabic ? 'إدارة المنتجات' : 'Products', icon: Boxes, matches: ['/admin/products'], accent: '200 157 67' },
     { to: '/admin/currencies', label: isArabic ? 'العملات' : 'Currencies', icon: Coins, matches: ['/admin/currencies'], accent: '189 141 54', colorShift: true },
