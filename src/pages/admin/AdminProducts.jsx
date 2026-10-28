@@ -1540,7 +1540,7 @@ const AdminProducts = () => {
                 </form>
             </Modal>
 
-            <Modal isOpen={isProductModalOpen} onClose={() => !isSavingProduct && setIsProductModalOpen(false)} title={editingProduct ? t('editProduct') : t('addProduct')} size="xl">
+            <Modal isOpen={isProductModalOpen} onClose={() => !isSavingProduct && setIsProductModalOpen(false)} title={editingProduct ? t('editProduct') : t('addProduct')} size="xl" className="z-[70]">
                 <form onSubmit={handleProductSubmit} className="space-y-4">
                     <div className="rounded-2xl border border-[color:rgb(var(--color-border-rgb)/0.65)] bg-[color:rgb(var(--color-elevated-rgb)/0.58)] p-2.5 sm:p-3">
                         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
