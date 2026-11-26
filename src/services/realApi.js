@@ -268,7 +268,7 @@ const wrapHttpError = (error) => {
 
 // ─── Security contract handling ──────────────────────────────────────────────
 //
-// The backend issues short-lived (15 min) access tokens and has NO refresh
+// The backend issues one-day access tokens and has NO refresh
 // endpoint. Expired or revoked sessions therefore end in a single forced
 // logout — never a retry loop. Privileged mutations older than 5 minutes return
 // 401 REAUTH_REQUIRED; the request is held while the user re-authenticates and is
@@ -1016,10 +1016,12 @@ const normaliseDeposit = (d) => {
 const normaliseProvider = (p) => {
   if (!p) return null;
   const id = p._id || p.id;
-  const effectiveToken = p.apiToken || p.apiKey || '';
+  // Supplier credentials are write-only from the browser: never retain a
+  // credential even if an older or misconfigured API response includes one.
+  const { apiToken: _apiToken, apiKey: _apiKey, bearerToken: _bearerToken, effectiveToken: _effectiveToken, ...safeProvider } = p;
 
   return {
-    ...p,
+    ...safeProvider,
     id,
     _id: undefined,
     // Name & code
@@ -1029,9 +1031,9 @@ const normaliseProvider = (p) => {
     name: p.name || p.supplierName || '',
     // API config
     baseUrl: p.baseUrl || '',
-    apiKey: effectiveToken,
-    bearerToken: effectiveToken,
-    authType: effectiveToken ? 'bearer_token' : 'none',
+    apiKey: '',
+    bearerToken: '',
+    authType: p.credentialsConfigured ? 'bearer_token' : 'none',
     supplierType: 'api',
     // Status
     isActive: p.isActive !== false,
@@ -1658,7 +1660,7 @@ const realApi = {
     generateApiToken: async () => unwrap(await http.post('/me/api-token')),
     updateApiSettings: async (payload) => unwrap(await http.patch('/me/api-settings', payload)),
 
-    // No refresh endpoint exists; sessions are short-lived and re-established by login.
+    // Sessions last one day; expired sessions are re-established by login.
     refreshSession: async () => null,
 
     logout: async (previousToken = getStoredToken()) => {
