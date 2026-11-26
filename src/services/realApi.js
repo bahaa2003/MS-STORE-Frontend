@@ -1543,6 +1543,9 @@ const realApi = {
       return unwrap(res);
     },
 
+    requestGoogleMfaDisable: async () => unwrap(await http.post('/auth/2fa/disable-google/request',{})),
+    disableGoogleTwoFactor: async ({requestId,otp}) => unwrap(await http.post('/auth/2fa/disable-google/confirm',{requestId,otp})),
+
     disableTwoFactor: async ({ token, code, password }) => {
       const body = {};
       const twoFactorCode = token || code;
