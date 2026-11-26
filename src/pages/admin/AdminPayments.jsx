@@ -10,6 +10,7 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Modal from '../../components/ui/Modal';
+import { PrivateAssetLink, PrivateImage } from '../../components/ui/PrivateAsset';
 import RejectionReasonModal from '../../components/target/RejectionReasonModal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useToast } from '../../components/ui/Toast';
@@ -716,19 +717,17 @@ const AdminPayments = () => {
             <p className="text-sm font-medium text-gray-800 dark:text-gray-100 mb-2">الإيصال المرفوع</p>
             {selectedRequest?.proofImage ? (
               <>
-                <img
+                <PrivateImage
                   src={selectedRequest.proofImage}
                   alt="Payment proof"
                   className="mx-auto max-h-40 w-auto max-w-full rounded-lg object-contain bg-gray-50 dark:bg-gray-900"
                 />
-                <a
+                <PrivateAssetLink
                   href={selectedRequest.proofImage}
-                  target="_blank"
-                  rel="noreferrer"
                   className="inline-flex mt-2 text-sm text-indigo-600 hover:text-indigo-700"
                 >
                   فتح الصورة بحجم كامل
-                </a>
+                </PrivateAssetLink>
               </>
             ) : (
               <p className="text-xs text-gray-500">لم يرفع العميل صورة إيصال.</p>
@@ -853,15 +852,15 @@ const AdminPayments = () => {
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => { setIsReceiptModalOpen(false); setReceiptPreviewUrl(null); }}>إغلاق</Button>
             {receiptPreviewUrl && (
-              <a href={receiptPreviewUrl} target="_blank" rel="noreferrer">
+              <PrivateAssetLink href={receiptPreviewUrl}>
                 <Button>فتح بحجم كامل</Button>
-              </a>
+              </PrivateAssetLink>
             )}
           </div>
         }
       >
         {receiptPreviewUrl ? (
-          <img
+          <PrivateImage
             src={receiptPreviewUrl}
             alt="Payment receipt"
             className="mx-auto max-h-[56vh] w-auto max-w-full rounded-lg object-contain bg-gray-50 dark:bg-gray-900"

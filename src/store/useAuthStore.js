@@ -265,7 +265,26 @@ const useAuthStore = create((set, get) => ({
         });
         try {
           const response = await apiClient.auth.loginWithGoogle();
-          if (response?.redirectTo && !response?.user && !response?.token) {
+          if (response?.requires2FA) {
+            set({
+              user: null,
+              token: null,
+              isAuthenticated: false,
+              isLoading: false,
+              blockedStatus: null,
+              blockedUser: null,
+              profileLastLoadedAt: 0,
+            });
+            return {
+              ok: true,
+              requires2FA: true,
+              tempToken: response.tempToken,
+              twoFactorToken: response.tempToken,
+              user: null,
+              canAccessApp: false,
+            };
+          }
+          if (response?.redirectTo && !response?.token) {
             const callbackStatus = normalizeAccountStatus(response?.status);
 
             set({
@@ -421,7 +440,8 @@ const useAuthStore = create((set, get) => ({
         }
       },
 
-      logout: async () => {
+      logout: async (reason) => {
+        const previousToken = get().token;
         profileRefreshRequest = null;
         set({
           user: null,
@@ -436,7 +456,7 @@ const useAuthStore = create((set, get) => ({
         clearStoredAuthState();
 
         try {
-          await apiClient.auth.logout?.();
+          if (reason !== 'password-changed') return await apiClient.auth.logout?.(previousToken);
         } catch {
           // Frontend state reset above remains the primary guard.
         }

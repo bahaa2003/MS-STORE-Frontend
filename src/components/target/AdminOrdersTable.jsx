@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eye, ReceiptText } from 'lucide-react';
 import Badge from '../ui/Badge';
+import { PrivateAssetLink } from '../ui/PrivateAsset';
 import { selectClassName } from '../ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/Table';
 import { formatDateTime, formatNumber } from '../../utils/intl';
@@ -86,15 +87,13 @@ const AdminOrdersTable = ({ requests = [], onStatusChange, onViewDetails, canCon
             </TableCell>
             <TableCell>
               {request.screenshotProof || request.proofImage ? (
-                <a
+                <PrivateAssetLink
                   href={request.screenshotProof || request.proofImage}
-                  target="_blank"
-                  rel="noreferrer"
                   className="inline-flex items-center gap-2 rounded-full border border-[color:rgb(var(--color-primary-rgb)/0.28)] px-3 py-1.5 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[color:rgb(var(--color-primary-rgb)/0.08)]"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   عرض
-                </a>
+                </PrivateAssetLink>
               ) : (
                 <span className="inline-flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
                   <ReceiptText className="h-4 w-4" />

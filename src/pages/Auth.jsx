@@ -30,6 +30,7 @@ import {
 } from '../utils/validation';
 import { COUNTRY_CATALOG } from '../data/countryCatalog';
 import { getDefaultRouteForRole } from '../utils/authRoles';
+import { consumeReauthReturn } from '../utils/reauthReturn';
 import { getAccountAccessRoute, normalizeAccountStatus } from '../utils/accountStatus';
 import brandIconImage from '../assets/ms-removebg-preview.png';
 import coinsImage from '../assets/ms-coins.webp';
@@ -178,7 +179,7 @@ const countryOptions = useMemo(() => {
   }, [availableCurrencyOptions]);
 
   useEffect(() => {
-    if (location.search.includes('token=')) return;
+    if (location.search.includes('code=')) return;
     if (location.search.includes('status=')) return;
 
     const normalizedStatus = normalizeAccountStatus(user?.status || blockedStatus);
@@ -190,20 +191,28 @@ const countryOptions = useMemo(() => {
     }
 
     if (isAuthenticated && user) {
-      navigate(getDefaultRouteForRole(user?.role), { replace: true });
+      navigate(consumeReauthReturn(getDefaultRouteForRole(user?.role)), { replace: true });
     }
   }, [blockedStatus, isAuthenticated, location.search, navigate, user]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
+    const oauthCode = params.get('code');
     const callbackStatus = normalizeAccountStatus(params.get('status'));
-    if ((!token && !callbackStatus) || oauthHandledRef.current) return;
+    if ((!oauthCode && !callbackStatus) || oauthHandledRef.current) return;
 
     oauthHandledRef.current = true;
 
     const handleGoogleCallback = async () => {
       const result = await loginWithGoogle();
+
+      if (result?.requires2FA) {
+        setTwoFactorChallenge(result);
+        setTwoFactorCode('');
+        addToast('أدخل كود التحقق المرسل إلى بريدك الإلكتروني لإكمال تسجيل الدخول.', 'warning');
+        navigate(location.pathname, { replace: true });
+        return;
+      }
 
       if (result?.redirectTo) {
         if (result?.status === 'legacy_pending') {
@@ -368,7 +377,7 @@ const countryOptions = useMemo(() => {
         );
       }
 
-      navigate(result.redirectTo || getDefaultRouteForRole(useAuthStore.getState().user?.role), { replace: true });
+      navigate(consumeReauthReturn(result.redirectTo || getDefaultRouteForRole(useAuthStore.getState().user?.role)), { replace: true });
     }
   };
 

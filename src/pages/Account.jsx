@@ -36,7 +36,7 @@ const Account = () => {
   const fileInputRef = useRef(null);
   const passwordSectionRef = useRef(null);
 
-  const { user, updateUserSession } = useAuthStore();
+  const { user, updateUserSession, logout } = useAuthStore();
   const { updateUserProfile, updateUserAvatar } = useAdminStore();
   const { addToast } = useToast();
   const { language } = useLanguage();
@@ -66,7 +66,7 @@ const Account = () => {
             currentPassword: 'Current password',
             newPassword: 'New password',
             confirmPassword: 'Confirm new password',
-            passwordHint: 'Use at least 8 characters including uppercase, lowercase, and a number.',
+            passwordHint: 'Use 12–1212 characters including uppercase, lowercase, and a number.',
             passwordDescription: 'Update your password in a separate secure window.',
             passwordSave: 'Update password',
             passwordSuccess: 'Password updated successfully.',
@@ -85,7 +85,7 @@ const Account = () => {
             validationEmail: 'Enter a valid email format.',
             validationPhone: 'Enter a valid phone number.',
             validationCurrentPassword: 'Current password is required to change password.',
-            validationPasswordLength: 'New password must be at least 8 characters.',
+            validationPasswordLength: 'New password must contain 12–1212 characters.',
             validationPasswordPattern: 'Password must include uppercase, lowercase, and a number.',
             validationPasswordMatch: 'Confirmation password does not match.',
             invalidImageType: 'Invalid image type. Use JPG, JPEG, PNG, or WEBP.',
@@ -114,7 +114,7 @@ const Account = () => {
             currentPassword: 'كلمة المرور الحالية',
             newPassword: 'كلمة المرور الجديدة',
             confirmPassword: 'تأكيد كلمة المرور الجديدة',
-            passwordHint: 'استخدم 8 أحرف على الأقل تتضمن حرفًا كبيرًا وصغيرًا ورقمًا.',
+            passwordHint: 'استخدم 12 أحرف على الأقل تتضمن حرفًا كبيرًا وصغيرًا ورقمًا.',
             passwordDescription: 'حدّث كلمة مرور حسابك من خلال نافذة آمنة ومستقلة.',
             passwordSave: 'تحديث كلمة المرور',
             passwordSuccess: 'تم تحديث كلمة المرور بنجاح.',
@@ -133,7 +133,7 @@ const Account = () => {
             validationEmail: 'أدخل بريدًا إلكترونيًا بصيغة صحيحة.',
             validationPhone: 'أدخل رقم هاتف بصيغة صحيحة.',
             validationCurrentPassword: 'كلمة المرور الحالية مطلوبة لتغيير كلمة المرور.',
-            validationPasswordLength: 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.',
+            validationPasswordLength: 'كلمة المرور الجديدة يجب أن تكون 12 أحرف على الأقل.',
             validationPasswordPattern: 'كلمة المرور يجب أن تحتوي على حرف كبير وصغير ورقم.',
             validationPasswordMatch: 'تأكيد كلمة المرور غير مطابق.',
             invalidImageType: 'نوع الصورة غير صالح. استخدم JPG أو JPEG أو PNG أو WEBP.',
@@ -259,7 +259,7 @@ const Account = () => {
     const validationErrors = {};
     if (!passwordForm.current) validationErrors.currentPassword = text.validationCurrentPassword;
     if (!passwordForm.next) validationErrors.nextPassword = text.validationRequired;
-    else if (passwordForm.next.length < 8) validationErrors.nextPassword = text.validationPasswordLength;
+    else if (passwordForm.next.length < 12 || passwordForm.next.length > 128) validationErrors.nextPassword = text.validationPasswordLength;
     else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(passwordForm.next)) {
       validationErrors.nextPassword = text.validationPasswordPattern;
     }
@@ -359,11 +359,12 @@ const Account = () => {
 
     setIsSaving(true);
     try {
-      await updateUserProfile(user.id, { password: passwordForm.next }, user);
+      await updateUserProfile(user.id, { password: passwordForm.next, currentPassword: passwordForm.current }, user);
       setPasswordForm({ current: '', next: '', confirm: '' });
       setShowPassword({ current: false, next: false, confirm: false });
       setIsPasswordModalOpen(false);
       addToast(text.passwordSuccess, 'success');
+      await logout('password-changed');
     } catch (error) {
       addToast(error?.message || text.saveError, 'error');
     } finally {

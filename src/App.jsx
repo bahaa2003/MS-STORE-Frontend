@@ -7,6 +7,7 @@ import MobileBottomNav from './components/layout/MobileBottomNav';
 import AdminBottomNav from './components/layout/AdminBottomNav';
 import RouteWarmup from './components/app/RouteWarmup';
 import SessionBootstrap from './components/app/SessionBootstrap';
+import SecurityBridge from './components/app/SecurityBridge';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -430,6 +431,7 @@ function App() {
           <SessionBootstrap />
           <RouteWarmup />
           <BrowserRouter>
+            <SecurityBridge />
             <AnimatedAppRoutes />
             <MobileBottomNav />
             <AdminBottomNav />

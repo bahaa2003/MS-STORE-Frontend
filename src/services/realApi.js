@@ -23,8 +23,9 @@ import {
 
 import { resolveImageUrl } from '../utils/imageUrl';
 import { getAccountAccessRoute, normalizeAccountStatus } from '../utils/accountStatus';
+import { withIdempotencyKey } from '../utils/idempotency';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
 const http = axios.create({
   baseURL: API_BASE,
@@ -41,7 +42,6 @@ const AUTH_STORAGE_KEY = 'auth-storage';
 const SESSION_LOGOUT_REASON_KEY = 'auth:logout-reason';
 const SESSION_EXPIRED_REASON = 'expired';
 const LOGIN_REDIRECT_PATH = '/login';
-const REFRESH_ENDPOINT = '/auth/refresh';
 
 const AUTH_FORCE_LOGOUT_EVENT = 'auth:force-logout';
 
@@ -65,6 +65,17 @@ const getAuthPersistedRoot = () => {
   }
 };
 const getStoredAuthState = () => getAuthPersistedRoot()?.state || {};
+const tokenActor = (token) => {
+  try { const value = JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(value.id || value.sub || ''); }
+  catch { return ''; }
+};
+const financialActor = () => {
+  const legacy = window.sessionStorage.getItem('financial:pending-operations:v1');
+  if (legacy && Object.keys(JSON.parse(legacy)).length) throw new Error('An older unresolved wallet operation needs reconciliation before starting another payment.');
+  const actor = tokenActor(getStoredToken());
+  if (!actor) throw new Error('Sign in before starting a financial operation.');
+  return actor;
+};
 const getStoredRole = () => String(getStoredAuthState()?.user?.role || '').trim().toUpperCase();
 
 const prepareFreshPaymentSettingsRequest = () => {
@@ -231,6 +242,9 @@ const forceLogoutAndRedirect = (reason = SESSION_EXPIRED_REASON) => {
   clearStoredSession();
   setSessionLogoutReason(reason);
   dispatchForceLogoutEvent(reason);
+  // Release the latch once concurrent failures settle so later sessions are
+  // also cleared on expiry (the latch was previously never reset).
+  setTimeout(() => { isForceLogoutInProgress = false; }, 1000);
 };
 
 const isPublicAuthRequest = (url = '') => {
@@ -240,7 +254,7 @@ const isPublicAuthRequest = (url = '') => {
     || value.includes('/auth/register')
     || value.includes('/auth/google')
     || value.includes('/auth/verify-2fa')
-    || value.includes(REFRESH_ENDPOINT)
+    || value.includes('/auth/oauth/exchange')
   );
 };
 
@@ -252,45 +266,81 @@ const wrapHttpError = (error) => {
   return wrapped;
 };
 
-const requestTokenRefresh = async (refreshToken) => {
-  const res = await axios.post(
-    `${API_BASE}${REFRESH_ENDPOINT}`,
-    { refreshToken },
-    {
-      timeout: 180_000,
-      headers: { 'Content-Type': 'application/json' },
-    }
-  );
-  const payload = res?.data?.data ?? res?.data ?? {};
-  const nextAccessToken = payload?.token || payload?.accessToken;
-  const nextRefreshToken = payload?.refreshToken ?? payload?.refresh_token ?? refreshToken;
+// ─── Security contract handling ──────────────────────────────────────────────
+//
+// The backend issues short-lived (15 min) access tokens and has NO refresh
+// endpoint. Expired or revoked sessions therefore end in a single forced
+// logout — never a retry loop. Privileged mutations older than 5 minutes return
+// 401 REAUTH_REQUIRED; the request is held while the user re-authenticates and is
+// then replayed once with the SAME config (including its Idempotency-Key).
+// Emergency containment returns 503 EMERGENCY_FREEZE and is surfaced, not retried.
 
-  if (!nextAccessToken) {
-    throw new Error('Unable to refresh session');
-  }
+export const REAUTH_REQUIRED_CODE = 'REAUTH_REQUIRED';
+export const EMERGENCY_FREEZE_CODE = 'EMERGENCY_FREEZE';
+export const EMERGENCY_FREEZE_EVENT = 'app:emergency-freeze';
 
-  setStoredAuthTokens(nextAccessToken, nextRefreshToken);
-  return nextAccessToken;
+let reauthHandler = null;
+let reauthInFlight = null;
+
+/**
+ * Register the UI handler that performs step-up authentication.
+ * It must resolve with a fresh access token, or reject if the user cancels.
+ */
+export const setReauthHandler = (handler) => {
+  reauthHandler = typeof handler === 'function' ? handler : null;
+  return () => { if (reauthHandler === handler) reauthHandler = null; };
 };
 
-let refreshUnsupported = false;
+const requestReauthentication = () => {
+  if (!reauthHandler) return Promise.reject(new Error('Re-authentication is unavailable.'));
+  if (!reauthInFlight) {
+    reauthInFlight = Promise.resolve()
+      .then(() => reauthHandler())
+      .finally(() => { reauthInFlight = null; });
+  }
+  return reauthInFlight;
+};
 
-let refreshInFlight = null;
-let refreshQueue = [];
-const flushRefreshQueue = (error, token) => {
-  const queue = [...refreshQueue];
-  refreshQueue = [];
-  queue.forEach(({ resolve, reject, request }) => {
-    if (error) {
-      reject(error);
-      return;
+const dispatchWindowEvent = (name, detail) => {
+  if (typeof window === 'undefined') return;
+  try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch { /* best effort */ }
+};
+
+export const handleHttpError = async (error, { retry, forceLogout = forceLogoutAndRedirect } = {}) => {
+  const originalRequest = error?.config || {};
+  const status = Number(error?.response?.status || 0);
+  const code = getHttpErrorCode(error);
+
+  if (status === 503 && code === EMERGENCY_FREEZE_CODE) {
+    dispatchWindowEvent(EMERGENCY_FREEZE_EVENT, { url: originalRequest.url });
+    return Promise.reject(wrapHttpError(error));
+  }
+
+  if (status === 401 && code === REAUTH_REQUIRED_CODE) {
+    if (!originalRequest._reauthAttempted) {
+      originalRequest._reauthAttempted = true;
+      try {
+        const previousActor = tokenActor(originalRequest.headers?.Authorization?.replace(/^Bearer /, '') || getStoredToken());
+        const nextToken = await requestReauthentication();
+        if (originalRequest.headers?.['Idempotency-Key'] && previousActor !== tokenActor(nextToken)) throw new Error('Financial operation belongs to another administrator. Verify its status before continuing.');
+        setStoredAuthTokens(nextToken, null);
+        originalRequest.headers = { ...(originalRequest.headers || {}), Authorization: `Bearer ${nextToken}` };
+        return retry(originalRequest);
+      } catch {
+        // fall through to a typed rejection; never loop
+      }
     }
-    request.headers = {
-      ...(request.headers || {}),
-      Authorization: `Bearer ${token}`,
-    };
-    resolve(http(request));
-  });
+    const cancelled = new Error('يتطلب هذا الإجراء إعادة تسجيل الدخول. / This action requires re-authentication.');
+    cancelled.status = 401;
+    cancelled.code = REAUTH_REQUIRED_CODE;
+    return Promise.reject(cancelled);
+  }
+
+  if (isSessionTokenAuthError(error) && !isPublicAuthRequest(originalRequest?.url)) {
+    forceLogout(SESSION_EXPIRED_REASON);
+  }
+
+  return Promise.reject(wrapHttpError(error));
 };
 
 // ─── Request interceptor: attach JWT ─────────────────────────────────────────
@@ -306,63 +356,11 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
-// ─── Response interceptor: unwrap envelope ───────────────────────────────────
+// ─── Response interceptor ────────────────────────────────────────────────────
 
 http.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const originalRequest = error?.config || {};
-    const unauthorized = isSessionTokenAuthError(error);
-    const skipAuthHandling = isPublicAuthRequest(originalRequest?.url);
-
-    if (unauthorized && !skipAuthHandling) {
-      const refreshToken = getStoredRefreshToken();
-      const canRetryWithRefresh = !refreshUnsupported && Boolean(refreshToken) && !originalRequest._retryWithRefresh;
-
-      if (canRetryWithRefresh) {
-        originalRequest._retryWithRefresh = true;
-
-        if (refreshInFlight) {
-          return new Promise((resolve, reject) => {
-            refreshQueue.push({ resolve, reject, request: originalRequest });
-          });
-        }
-
-        refreshInFlight = requestTokenRefresh(refreshToken)
-          .then((nextAccessToken) => {
-            flushRefreshQueue(null, nextAccessToken);
-            return nextAccessToken;
-          })
-          .catch((refreshError) => {
-            flushRefreshQueue(refreshError, null);
-            throw refreshError;
-          })
-          .finally(() => {
-            refreshInFlight = null;
-          });
-
-        try {
-          const nextAccessToken = await refreshInFlight;
-          originalRequest.headers = {
-            ...(originalRequest.headers || {}),
-            Authorization: `Bearer ${nextAccessToken}`,
-          };
-          return http(originalRequest);
-        } catch (refreshError) {
-          const refreshStatus = Number(refreshError?.response?.status || refreshError?.status || 0);
-          if (refreshStatus === 404) {
-            refreshUnsupported = true;
-          }
-          forceLogoutAndRedirect(SESSION_EXPIRED_REASON);
-          return Promise.reject(wrapHttpError(refreshError));
-        }
-      }
-
-      forceLogoutAndRedirect(SESSION_EXPIRED_REASON);
-    }
-
-    return Promise.reject(wrapHttpError(error));
-  }
+  (error) => handleHttpError(error, { retry: (request) => http(request) })
 );
 
 // ─── Adapter / Mapper utilities ──────────────────────────────────────────────
@@ -1553,13 +1551,28 @@ const realApi = {
     },
 
     loginWithGoogle: async () => {
-      // Google OAuth uses redirect flow — open the BE endpoint in the browser.
-      // The BE redirects back either with ?token= or ?status=pending.
-      // This method is called from FE after capturing the token from the redirect.
-      // We keep it compatible by parsing the token from the current URL if present.
+      // Security contract (incident remediation): the backend never places
+      // tokens in redirect URLs. It redirects back with a one-time, 60-second
+      // `?code=` bound to an HttpOnly browser cookie. The code must be POSTed
+      // to /auth/oauth/exchange with credentials. Application MFA is enforced
+      // at exchange time (requires2FA + tempToken).
       const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+
+      // Legacy `?token=` redirects are no longer issued; never trust or store one.
+      if (params.has('token') || code) {
+        params.delete('token');
+        params.delete('code');
+        const query = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+        );
+      }
+
       const callbackStatus = normalizeAccountStatus(params.get('status'));
-      if (callbackStatus && !params.get('token')) {
+      if (callbackStatus && !code) {
         return {
           user: null,
           token: null,
@@ -1569,18 +1582,38 @@ const realApi = {
         };
       }
 
-      const token = params.get('token');
-      if (!token) {
+      if (!code) {
         // Initiate the redirect
         window.location.href = `${API_BASE}/auth/google`;
         // Return a promise that never resolves (page will redirect)
         return new Promise(() => { });
       }
-      // Token captured from callback redirect — fetch profile
-      setStoredAuthTokens(token, null);
-      const res = await http.get('/me');
-      const user = normaliseUser(unwrap(res));
-      return { user, token };
+
+      const res = await http.post('/auth/oauth/exchange', { code }, { withCredentials: true });
+      const data = unwrap(res);
+      if (data?.requires2FA) {
+        return {
+          requires2FA: true,
+          tempToken: data.tempToken || null,
+          twoFactorToken: data.tempToken || null,
+          email: data.email || null,
+          user: null,
+        };
+      }
+      if (!data?.token) {
+        // Pending-approval accounts receive no session token.
+        const status = normalizeAccountStatus(data?.user?.status) || 'pending';
+        return {
+          user: data?.user ? normaliseUser(data.user) : null,
+          token: null,
+          status,
+          redirectTo: getAccountAccessRoute(status),
+          canAccessApp: false,
+        };
+      }
+      setStoredAuthTokens(data.token, null);
+      const user = normaliseUser(data.user);
+      return { user, token: data.token };
     },
 
     resendVerification: async (email) => {
@@ -1625,28 +1658,19 @@ const realApi = {
     generateApiToken: async () => unwrap(await http.post('/me/api-token')),
     updateApiSettings: async (payload) => unwrap(await http.patch('/me/api-settings', payload)),
 
-    refreshSession: async () => {
-      const refreshToken = getStoredRefreshToken();
-      if (!refreshToken) return null;
+    // No refresh endpoint exists; sessions are short-lived and re-established by login.
+    refreshSession: async () => null,
 
-      try {
-        const token = await requestTokenRefresh(refreshToken);
-        return { token };
-      } catch {
-        return null;
-      }
-    },
-
-    logout: async () => {
+    logout: async (previousToken = getStoredToken()) => {
       clearStoredSession();
-
+      if (!previousToken) return { success: true, serverRevoked: false };
       try {
-        await http.post('/auth/logout');
-      } catch {
-        // Some backend deployments do not expose a logout endpoint.
+        await http.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${previousToken}` } });
+      } catch (error) {
+        dispatchWindowEvent('auth:revocation-warning', { message: 'Server session revocation could not be confirmed.' });
+        return { success: true, serverRevoked: false };
       }
-
-      return { success: true };
+      return { success: true, serverRevoked: true };
     },
   },
 
@@ -2348,20 +2372,19 @@ const realApi = {
      * transaction and let useAdminStore handle the optimistic local state update.
      */
     addCoins: async (userId, amount, _actorContext) => {
-      if (amount >= 0) {
-        const res = await http.post(`/admin/wallets/${userId}/add`, {
-          amount: Math.abs(amount),
-          description: 'Admin balance top-up',
-          reason: 'Admin balance top-up',
-        });
+      const mode = amount >= 0 ? 'add' : 'deduct';
+      const value = Math.abs(amount);
+      const description = mode === 'add' ? 'Admin balance top-up' : 'Admin balance deduction';
+      const actor = financialActor();
+      return withIdempotencyKey(['wallet', actor, mode, userId, value, description], async (key) => {
+        if (financialActor() !== actor) throw new Error('Administrator changed; verify the original wallet operation before continuing.');
+        const res = await http.post(`/admin/wallets/${userId}/${mode}`, {
+          amount: value,
+          description,
+          reason: description,
+        }, { headers: { 'Idempotency-Key': key } });
         return unwrap(res)?.transaction || unwrap(res);
-      }
-      const res = await http.post(`/admin/wallets/${userId}/deduct`, {
-        amount: Math.abs(amount),
-        description: 'Admin balance deduction',
-        reason: 'Admin balance deduction',
       });
-      return unwrap(res)?.transaction || unwrap(res);
     },
 
     setBalance: async (userId, balance, _actorContext) => {
@@ -2370,12 +2393,16 @@ const realApi = {
 
       const normalizedBalance = toFiniteNumber(balance, 0);
 
-      const res = await http.put(`/admin/wallets/${normalizedUserId}/set`, {
-        targetBalance: normalizedBalance,
-        description: 'Admin set balance',
+      const actor = financialActor();
+      return withIdempotencyKey(['wallet', actor, 'set', normalizedUserId, normalizedBalance], async (key) => {
+        if (financialActor() !== actor) throw new Error('Administrator changed; verify the original wallet operation before continuing.');
+        const res = await http.put(`/admin/wallets/${normalizedUserId}/set`, {
+          targetBalance: normalizedBalance,
+          description: 'Admin set balance',
+        }, { headers: { 'Idempotency-Key': key } });
+        const data = unwrap(res);
+        return data?.user ? normaliseUser(data.user) : normaliseUser(data);
       });
-      const data = unwrap(res);
-      return data?.user ? normaliseUser(data.user) : normaliseUser(data);
     },
 
     /**
@@ -2468,6 +2495,7 @@ const realApi = {
       if (updates.phone !== undefined) body.phone = updates.phone;
       if (updates.username !== undefined) body.username = updates.username;
       if (updates.password !== undefined) body.password = updates.password;
+      if (updates.currentPassword !== undefined) body.currentPassword = updates.currentPassword;
       // Admin-only fields
       if (updates.groupId !== undefined) body.groupId = updates.groupId;
       if (updates.verified !== undefined) body.verified = updates.verified;
@@ -3513,6 +3541,33 @@ export const uploadImage = async (category, file) => {
   });
   const data = unwrap(res);
   return data?.path || '';
+};
+
+/**
+ * Deposit receipts and target proofs are private (`/uploads/deposits|targets`).
+ * They must be fetched with the Authorization header and shown via a Blob URL.
+ * The bearer token is only ever sent to the configured backend origin.
+ */
+export const PRIVATE_UPLOAD_PATTERN = /^\/uploads\/(deposits|targets)\/[A-Za-z0-9._-]+$/;
+
+export const toPrivateUploadPath = (value) => {
+  if (!value) return null;
+  try {
+    const backendOrigin = new URL(API_BASE, window.location.origin).origin;
+    const url = new URL(String(value), backendOrigin);
+    if (url.origin !== backendOrigin || url.search || url.hash) return null;
+    return PRIVATE_UPLOAD_PATTERN.test(url.pathname) ? url.pathname : null;
+  } catch {
+    return null;
+  }
+};
+
+export const fetchPrivateUploadBlob = async (value) => {
+  const path = toPrivateUploadPath(value);
+  if (!path) throw new Error('Not a private upload on the API origin.');
+  const backendOrigin = new URL(API_BASE, window.location.origin).origin;
+  const res = await http.get(`${backendOrigin}${path}`, { responseType: 'blob', baseURL: '' });
+  return res.data;
 };
 
 export default realApi;

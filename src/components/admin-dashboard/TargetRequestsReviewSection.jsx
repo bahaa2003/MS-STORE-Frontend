@@ -4,6 +4,7 @@ import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button, { cn } from '../ui/Button';
 import EmptyState from './EmptyState';
+import { PrivateAssetLink } from '../ui/PrivateAsset';
 
 const isPendingTarget = (status) => String(status || '').trim().toLowerCase() === 'pending';
 const isRejectedTarget = (status) => String(status || '').trim().toLowerCase() === 'rejected';
@@ -171,14 +172,12 @@ const TargetRequestsReviewSection = ({
 
                   <div className={cn('mt-2 flex items-center gap-2', isArabic && 'flex-row-reverse')}>
                     {request.proofImage ? (
-                      <a
+                      <PrivateAssetLink
                         href={request.proofImage}
-                        target="_blank"
-                        rel="noreferrer"
                         className="inline-flex h-7 items-center justify-center rounded-lg border border-[color:rgb(var(--color-primary-rgb)/0.28)] px-2.5 text-[10px] font-bold text-[var(--color-primary)] transition hover:bg-[color:rgb(var(--color-primary-rgb)/0.08)]"
                       >
                         {isArabic ? 'عرض الإيصال' : 'View proof'}
-                      </a>
+                      </PrivateAssetLink>
                     ) : (
                       <span className="text-[10px] text-[var(--color-muted)]">{isArabic ? 'لا توجد صورة' : 'No image'}</span>
                     )}

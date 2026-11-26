@@ -10,6 +10,9 @@ const __dirname = dirname(__filename);
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
+  if (mode === 'production' && (env.VITE_DATA_PROVIDER || 'real').toLowerCase() !== 'real') {
+    throw new Error('Production builds require the real API provider. Mock financial operations are forbidden.');
+  }
   return {
     plugins: [react(), tailwindcss()],
     define: {
