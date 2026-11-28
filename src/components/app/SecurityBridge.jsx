@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { EMERGENCY_FREEZE_EVENT, setReauthHandler } from '../../services/realApi';
 import useAuthStore from '../../store/useAuthStore';
@@ -18,20 +18,20 @@ const SecurityBridge = () => {
   const logout = useAuthStore((state) => state.logout);
   const { addToast } = useToast();
 
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const isAuthenticated = useAuthStore(
+    (state) => state.isAuthenticated
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated) setNeedsReauth(false);
+  }, [isAuthenticated]);
+
   useEffect(() => setReauthHandler(async () => {
-    try {
-      window.sessionStorage.setItem(REAUTH_RETURN_KEY, `${location.pathname}${location.search}`);
-    } catch {
-      // Storage is optional; the redirect still happens.
-    }
-    addToast(
-      'هذا الإجراء يتطلب تسجيل الدخول من جديد. سجّل الدخول ثم أعد المحاولة. / This action needs a fresh login. Sign in again and retry.',
-      'warning'
-    );
-    await logout('reauth');
-    navigate('/login?reauth=1', { replace: true });
+    setNeedsReauth(true);
     throw new Error('REAUTH_REQUIRED');
-  }), [addToast, location.pathname, location.search, logout, navigate]);
+  }), []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -45,7 +45,78 @@ const SecurityBridge = () => {
     return () => { window.removeEventListener(EMERGENCY_FREEZE_EVENT, handler); window.removeEventListener('auth:revocation-warning', revocationWarning); };
   }, [addToast]);
 
-  return null;
+  if (!needsReauth || !isAuthenticated) return null;
+
+  return (
+    <div role="dialog" aria-label="تأكيد الهوية"
+      style={{
+        position:'fixed',
+        bottom:'24px',
+        left:'50%',
+        transform:'translateX(-50%)',
+        width:'min(380px, 92vw)',
+        background:'#ffffff',
+        color:'#111827',
+        padding:'24px',
+        borderRadius:'16px',
+        border:'1px solid #e5e7eb',
+        boxShadow:'0 12px 40px #0002',
+        zIndex:99999,
+        direction:'rtl'
+      }}>
+
+      <h3 style={{fontSize:'18px',fontWeight:700}}>
+        تأكيد الهوية
+      </h3>
+
+      <p style={{margin:'12px 0 20px',color:'#6b7280'}}>
+        يرجى تأكيد تسجيل الدخول لإكمال هذا الإجراء.
+      </p>
+
+      <button type="button" disabled={busy}
+        onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+
+          try {
+            sessionStorage.setItem(
+              REAUTH_RETURN_KEY,
+              location.pathname + location.search
+            );
+          } catch {}
+
+          try {
+            await logout('reauth');
+            setNeedsReauth(false);
+            navigate('/login?reauth=1',{replace:true});
+          } finally {
+            setBusy(false);
+          }
+        }}
+        style={{
+          width:'100%',
+          background:'#2563eb',
+          color:'#fff',
+          padding:'12px',
+          borderRadius:'10px',
+          fontWeight:600
+        }}>
+        متابعة
+      </button>
+
+      <button type="button" disabled={busy}
+        onClick={() => setNeedsReauth(false)}
+        style={{
+          width:'100%',
+          padding:'12px',
+          marginTop:'6px',
+          color:'#6b7280'
+        }}>
+        إلغاء
+      </button>
+
+    </div>
+  );
 };
 
 export default SecurityBridge;

@@ -330,14 +330,25 @@ export const handleHttpError = async (error, { retry, forceLogout = forceLogoutA
         // fall through to a typed rejection; never loop
       }
     }
-    const cancelled = new Error('يتطلب هذا الإجراء إعادة تسجيل الدخول. / This action requires re-authentication.');
+    const cancelled = new Error('يرجى تأكيد تسجيل الدخول للمتابعة. / Please confirm your sign-in to continue.');
     cancelled.status = 401;
     cancelled.code = REAUTH_REQUIRED_CODE;
     return Promise.reject(cancelled);
   }
 
   if (isSessionTokenAuthError(error) && !isPublicAuthRequest(originalRequest?.url)) {
-    forceLogout(SESSION_EXPIRED_REASON);
+    const headers = originalRequest.headers || {};
+    const authorization = headers.get?.('Authorization')
+      || headers.Authorization || headers.authorization || '';
+
+    const requestToken = String(authorization)
+      .replace(/^Bearer\s+/i, '').trim();
+
+    const currentToken = getStoredToken();
+
+    if (currentToken && requestToken === currentToken) {
+      forceLogout(SESSION_EXPIRED_REASON);
+    }
   }
 
   return Promise.reject(wrapHttpError(error));
