@@ -16,6 +16,7 @@ import useAdminStore from '../../store/useAdminStore';
 import useGroupStore from '../../store/useGroupStore';
 import useSystemStore from '../../store/useSystemStore';
 import useAuthStore from '../../store/useAuthStore';
+import apiClient from '../../services/client';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -149,11 +150,14 @@ const AdminUsers = () => {
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [evidenceReference, setEvidenceReference] = useState('');
+  const [evidenceOrderId, setEvidenceOrderId] = useState('');
+  const [evidenceReviews, setEvidenceReviews] = useState([]);
   const [approveTarget, setApproveTarget] = useState(null);
+  const [approvalGroup, setApprovalGroup] = useState('');
+  const [approvalCurrency, setApprovalCurrency] = useState('');
+  const [approvalCredit, setApprovalCredit] = useState('');
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const [approveGroup, setApproveGroup] = useState('');
-  const [approveCurrency, setApproveCurrency] = useState('USD');
-  const [approveCreditLimit, setApproveCreditLimit] = useState('0');
   const [rejectTarget, setRejectTarget] = useState(null);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [settingsTopupAmount, setSettingsTopupAmount] = useState('');
@@ -173,12 +177,35 @@ const AdminUsers = () => {
   const canManageUsers = hasPermission(actor, PERMISSIONS.MANAGE_USERS);
   const canManageWallet = hasPermission(actor, PERMISSIONS.MANAGE_WALLET);
 
+  const refreshEvidenceReviews = async () => {
+    if (!selectedUser?.id || !apiClient.users.listFinancialEvidenceReviews) return;
+    try { const result = await apiClient.users.listFinancialEvidenceReviews(selectedUser.id); setEvidenceReviews(result?.reviews || []); }
+    catch (error) { addToast(error?.message || 'Unable to load evidence reviews.', 'error'); }
+  };
+  const openEvidenceReview = async () => {
+    if (!selectedUser?.id || !apiClient.users.openFinancialEvidenceReview || !/^[A-Za-z0-9._:-]{1,128}$/.test(evidenceReference)) { addToast('Enter a valid protected case reference.', 'error'); return; }
+    try { await apiClient.users.openFinancialEvidenceReview({ accountId: selectedUser.id, ...(evidenceOrderId ? { orderId: evidenceOrderId } : {}), evidenceReference, operationId: crypto.randomUUID() }); setEvidenceReference(''); setEvidenceOrderId(''); await refreshEvidenceReviews(); }
+    catch (error) { addToast(error?.message || 'Unable to open evidence review.', 'error'); }
+  };
+  const decideEvidenceReview = async (id, decision) => {
+    try { await apiClient.users.decideFinancialEvidenceReview(id, { decision, operationId: crypto.randomUUID() }); await refreshEvidenceReviews(); }
+    catch (error) { addToast(error?.message || 'Unable to update evidence review.', 'error'); }
+  };
+
   useEffect(() => {
     loadUsers({ force: true });
     loadGroups({ force: true });
     loadCurrencies({ force: true });
     Promise.resolve(loadWallets({ force: true })).catch(() => null);
   }, [loadCurrencies, loadGroups, loadUsers, loadWallets]);
+
+  // Global search/status filtering belongs to the paginated API, never the
+  // current client page. Deleted users remain on their dedicated endpoint.
+  useEffect(() => {
+    if (filter === 'deleted') return;
+    const timer = setTimeout(() => loadUsers({ force: true, page: 1, search: search.trim() || undefined, status: filter === 'all' ? undefined : String(filter).toUpperCase(), role: 'CUSTOMER' }), 300);
+    return () => clearTimeout(timer);
+  }, [filter, search, loadUsers]);
 
   useEffect(() => {
     if (!FILTER_OPTIONS.includes(statusFromQuery)) return;
@@ -252,6 +279,7 @@ const AdminUsers = () => {
   );
 
   const openDetails = async (entry) => {
+    setEvidenceReviews([]); setEvidenceReference(''); setEvidenceOrderId('');
     setSelectedUser(entry);
     setSettingsTopupAmount('');
     setSettingsGroup(resolveInitialGroupValue(entry, groups));
@@ -329,45 +357,24 @@ const AdminUsers = () => {
     if (!entry?.id) return;
 
     setApproveTarget(entry);
-    setApproveGroup(resolveInitialGroupValue(entry, groups));
-    setApproveCurrency(String(entry?.currency || currencies?.[0]?.code || 'USD').toUpperCase());
-    setApproveCreditLimit(String(toFiniteNumber(entry?.creditLimit, 0)));
+    setApprovalGroup(''); setApprovalCurrency(''); setApprovalCredit('');
     setIsApproveModalOpen(true);
   };
 
   const confirmApprove = async () => {
     if (!approveTarget?.id) return;
 
-    const normalizedGroup = String(approveGroup || '').trim();
-    const normalizedCurrency = String(approveCurrency || '').trim().toUpperCase();
-    const parsedCreditLimit = Number(approveCreditLimit);
-
-    if (!normalizedGroup) {
-      addToast('يجب اختيار مجموعة قبل تفعيل الحساب.', 'error');
-      return;
-    }
-
-    if (!normalizedCurrency) {
-      addToast('يجب اختيار عملة قبل تفعيل الحساب.', 'error');
-      return;
-    }
-
-    if (!Number.isFinite(parsedCreditLimit) || parsedCreditLimit < 0) {
-      addToast('حد الدين يجب أن يكون رقمًا صالحًا أكبر من أو يساوي صفر.', 'error');
-      return;
-    }
-
-    const normalizedCreditLimit = toFiniteNumber(parsedCreditLimit, 0);
-
     setIsSubmitting(true);
     try {
-      // 1) Ensure required fields are set BEFORE approving.
-      await updateUserGroup(approveTarget.id, normalizedGroup, actor);
-      await updateUserCreditLimit(approveTarget.id, normalizedCreditLimit, actor);
-      await updateUserCurrency(approveTarget.id, normalizedCurrency, actor);
-
-      // 2) Approve the account.
-      const updated = await updateUserStatus(approveTarget.id, 'approved', actor);
+      const configuration = {};
+      if (approvalGroup) configuration.groupId = approvalGroup;
+      if (approvalCurrency) configuration.currency = approvalCurrency;
+      if (approvalCredit !== '') {
+        const credit = Number(approvalCredit);
+        if (!Number.isFinite(credit) || credit < 0) throw new Error('Credit limit must be a nonnegative number.');
+        configuration.creditLimit = credit;
+      }
+      const updated = await updateUserStatus(approveTarget.id, 'approved', actor, Object.keys(configuration).length ? configuration : undefined);
       syncSelectedUser(updated);
       addToast('تمت الموافقة على الحساب بنجاح.', 'success');
 
@@ -929,7 +936,7 @@ const AdminUsers = () => {
               variant="outline"
               className={compactButtonClassName}
               disabled={usersPagination.page <= 1}
-              onClick={() => loadUsersPage(usersPagination.page - 1)}
+              onClick={() => loadUsers({ force: true, page: usersPagination.page - 1, search: search.trim() || undefined, status: filter === 'all' ? undefined : String(filter).toUpperCase(), role: 'CUSTOMER' })}
             >
               <ChevronRight className="h-3.5 w-3.5" />
               السابق
@@ -939,7 +946,7 @@ const AdminUsers = () => {
               variant="outline"
               className={compactButtonClassName}
               disabled={usersPagination.page >= usersPagination.pages}
-              onClick={() => loadUsersPage(usersPagination.page + 1)}
+              onClick={() => loadUsers({ force: true, page: usersPagination.page + 1, search: search.trim() || undefined, status: filter === 'all' ? undefined : String(filter).toUpperCase(), role: 'CUSTOMER' })}
             >
               التالي
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -1098,6 +1105,19 @@ const AdminUsers = () => {
                 <p className="mt-0.5 text-xs font-semibold text-[var(--color-text)]">{selectedUser?.verified ? 'مفعل' : 'بانتظار التأكيد'}</p>
               </div>
             </div>
+            {canManageUsers && canManageWallet && apiClient.users.listFinancialEvidenceReviews && (
+              <section className="mt-3 space-y-2 rounded border p-3 text-xs" aria-label="مراجعة الأدلة المالية">
+                <p>تتطلب تسوية الاسترداد أدلة تحويل موثقة؛ تبقى الحالات غير المثبتة قيد المراجعة.</p>
+                <Input aria-label="مرجع الأدلة" value={evidenceReference} onChange={event => setEvidenceReference(event.target.value)} placeholder="مرجع القضية المحمية" />
+                <Input aria-label="معرف الطلب الاختياري" value={evidenceOrderId} onChange={event => setEvidenceOrderId(event.target.value)} placeholder="معرف طلب تاريخي للمراجعة فقط" />
+                <div className="flex gap-2"><Button onClick={openEvidenceReview}>فتح مراجعة</Button><Button variant="outline" onClick={refreshEvidenceReviews}>تحميل المراجعات</Button></div>
+                {evidenceReviews.map(review => <div key={review._id} className="border-t pt-2">
+                  <p>{review.evidenceReference} — {review.status}</p>
+                  {review.status === 'OPEN' && <div className="flex gap-2"><Button onClick={() => decideEvidenceReview(review._id, 'APPROVED')}>{review.orderId ? 'تسوية استرداد مثبت' : 'اعتماد مرساة مستقبلية'}</Button><Button variant="outline" onClick={() => decideEvidenceReview(review._id, 'REJECTED')}>رفض</Button></div>}
+                  {['APPROVED', 'REJECTED'].includes(review.status) && <Button variant="outline" onClick={() => decideEvidenceReview(review._id, 'CLOSED')}>إغلاق</Button>}
+                </div>)}
+              </section>
+            )}
           </div>
 
           {canConfirmAccounts && filter !== 'deleted' && (isPendingAccountStatus(selectedUser?.status) || isApprovedAccountStatus(selectedUser?.status) || isRejectedAccountStatus(selectedUser?.status)) && (
@@ -1289,51 +1309,23 @@ const AdminUsers = () => {
       >
         <div className="space-y-3">
           <p className="text-xs leading-6 text-[var(--color-text-secondary)]">
-            قبل تفعيل الحساب، يجب تحديد المجموعة وحد الدين والعملة. لن يتمكن العميل من دخول الموقع إلا بعد التفعيل.
+            يمكن اختيار المجموعة وحد الدين بصلاحياتهما. تبقى العملة المحفوظة كما هي؛ تغيير العملة يتطلب معالجة مالية منفصلة.
           </p>
-
-          <div className="space-y-2">
-            <label className="text-[11px] text-[var(--color-text-secondary)]">المجموعة</label>
-            <select
-              className="h-10 w-full rounded-[var(--radius-md)] border border-[color:rgb(var(--color-border-rgb)/0.92)] bg-[color:rgb(var(--color-card-rgb)/0.94)] px-3 text-xs text-[var(--color-text)] outline-none transition focus:border-[color:rgb(var(--color-primary-rgb)/0.45)]"
-              value={approveGroup}
-              onChange={(event) => setApproveGroup(event.target.value)}
-            >
-              {(groups || []).map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name} ({group.discount ?? group.percentage ?? 0}%)
-                </option>
-              ))}
+          <label className="block text-xs">المجموعة
+            <select aria-label="Approval group" value={approvalGroup} onChange={event => setApprovalGroup(event.target.value)} disabled={!canManageUsers} className="w-full rounded border p-2">
+              <option value="">الإبقاء على المجموعة الحالية</option>
+              {(groups || []).map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-[11px] text-[var(--color-text-secondary)]">العملة</label>
-            <select
-              className="h-10 w-full rounded-[var(--radius-md)] border border-[color:rgb(var(--color-border-rgb)/0.92)] bg-[color:rgb(var(--color-card-rgb)/0.94)] px-3 text-xs text-[var(--color-text)] outline-none transition focus:border-[color:rgb(var(--color-primary-rgb)/0.45)]"
-              value={approveCurrency}
-              onChange={(event) => setApproveCurrency(event.target.value)}
-            >
-              {(currencies || []).map((currencyItem) => (
-                <option key={currencyItem.code} value={currencyItem.code}>
-                  {currencyItem.code} - {currencyItem.name}
-                </option>
-              ))}
+          </label>
+          <label className="block text-xs">العملة
+            <select aria-label="Approval currency" value={approvalCurrency} onChange={event => setApprovalCurrency(event.target.value)} className="w-full rounded border p-2">
+              <option value="">الإبقاء على العملة المحفوظة</option>
+              {(currencies || []).map(currency => <option key={currency.code} value={currency.code}>{currency.code}</option>)}
             </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-[11px] text-[var(--color-text-secondary)]">حد الدين</label>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={approveCreditLimit}
-              onChange={(event) => setApproveCreditLimit(event.target.value)}
-              placeholder="0.00"
-              className="h-10 px-3 text-xs"
-            />
-          </div>
+          </label>
+          <label className="block text-xs">حد الدين
+            <Input aria-label="Approval credit limit" type="number" min="0" step="0.01" value={approvalCredit} onChange={event => setApprovalCredit(event.target.value)} disabled={!canManageUsers || !canManageWallet} placeholder="الإبقاء على الحد الحالي" />
+          </label>
 
           <div className="flex justify-end gap-1.5">
             <Button

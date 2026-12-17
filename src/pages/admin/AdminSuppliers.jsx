@@ -327,15 +327,29 @@ const AdminSuppliers = () => {
       supplierFieldMappings: parseMappings(editableForm.supplierFieldMappingsText),
       timeoutMs: Number(editableForm.timeoutMs || 8000),
     };
+    const credential = String(payload.apiToken || payload.apiKey || payload.bearerToken || '').trim();
+    delete payload.apiToken; delete payload.apiKey; delete payload.bearerToken;
 
     try {
       if (editing?.id) {
         await apiClient.suppliers.update(editing.id, payload, user);
+        if (credential) {
+          if (!Number.isInteger(editing.credentialVersion) || editing.credentialVersion < 0) throw new Error('Credential generation is unavailable. Reload the provider before rotating its credential.');
+          await apiClient.suppliers.rotateCredential(editing.id, credential, editing.credentialVersion);
+        }
         addToast('تم تعديل المورد', 'success');
       } else {
-        await apiClient.suppliers.create(payload, user);
+        const requestedActive = payload.isActive;
+        if (credential) payload.isActive = false;
+        const created = await apiClient.suppliers.create(payload, user);
+        if (credential) {
+          if (!Number.isInteger(created.credentialVersion) || created.credentialVersion < 0) throw new Error('Credential generation is unavailable. The provider remains inactive; reload and retry.');
+          await apiClient.suppliers.rotateCredential(created.id, credential, created.credentialVersion);
+          if (requestedActive) await apiClient.suppliers.update(created.id, { isActive: true }, user);
+        }
         addToast('تم إضافة المورد', 'success');
       }
+      setForm(defaultForm);
       setIsOpen(false);
       await load();
     } catch (error) {

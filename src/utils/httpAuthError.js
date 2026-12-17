@@ -3,6 +3,9 @@ const SESSION_TOKEN_CODES = new Set([
   'invalid_token',
   'jwt_expired',
   'token_expired',
+  'session_expired',
+  'session_revoked',
+  'session_invalid',
 ]);
 
 const EXTERNAL_AUTH_CODE_PREFIXES = ['xena_', 'provider_', 'supplier_', 'digiteech_'];
@@ -36,19 +39,14 @@ export const getHttpErrorMessage = (error) => {
 export const isSessionTokenAuthError = (error) => {
   const status = Number(error?.response?.status || error?.status || 0);
   const code = getHttpErrorCode(error).toLowerCase();
-  const message = getHttpErrorMessage(error).toLowerCase();
   const url = error?.config?.url || error?.response?.config?.url || '';
 
-  const hasExplicitTokenFailure = (
-    (/jwt|access token|auth token/.test(message) && /expired|invalid|missing|malformed|revoked/.test(message))
-    || SESSION_TOKEN_CODES.has(code)
-  );
-  if (hasExplicitTokenFailure) return true;
-
   if (status !== 401) return false;
+  const data = getResponseData(error);
+  if (data.sessionInvalid === true || SESSION_TOKEN_CODES.has(code)) return true;
 
   const isExternalAuthFailure = EXTERNAL_AUTH_CODE_PREFIXES.some((prefix) => code.startsWith(prefix));
   if (isExternalAuthFailure || isProviderOperationUrl(url)) return false;
 
-  return true;
+  return false;
 };

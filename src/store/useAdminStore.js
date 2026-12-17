@@ -218,7 +218,7 @@ const useAdminStore = create((set, get) => ({
 
       appendAdminActivity: (entry) => appendAdminActivity(set, entry),
 
-      loadUsers: async ({ force = false, page } = {}) => {
+      loadUsers: async ({ force = false, page, search, status, role, verified } = {}) => {
         const requestedPageCandidate = Number(page ?? get().usersCurrentPage ?? 1);
         const requestedPage = Number.isFinite(requestedPageCandidate) && requestedPageCandidate > 0
           ? Math.floor(requestedPageCandidate)
@@ -228,7 +228,7 @@ const useAdminStore = create((set, get) => ({
         const shouldBypassHydratedCache = isRealProvider && !hasFetchedAdminUsersFromBackendThisSession;
         const hasFreshUsers = !shouldBypassHydratedCache
           && hasUsers
-          && !page
+          && !page && !search && !status && !role && verified === undefined
           && (Date.now() - Number(usersLastLoadedAt || 0) < USERS_CACHE_TTL);
 
         if (!force && hasFreshUsers) {
@@ -246,6 +246,7 @@ const useAdminStore = create((set, get) => ({
           limit: USERS_PAGE_LIMIT,
           sortBy: USERS_DEFAULT_SORT_BY,
           sortOrder: USERS_DEFAULT_SORT_ORDER,
+          search, status, role, verified,
         })
           .then(async (result) => {
             // Handle both old (array) and new ({ users, pagination }) response shapes
@@ -539,8 +540,8 @@ const useAdminStore = create((set, get) => ({
         return apiClient.auth.resendVerification(email);
       },
 
-      updateUserStatus: async (userId, status, actor = null) => {
-        const updatedUser = await apiClient.users.updateStatus(userId, status, actor);
+      updateUserStatus: async (userId, status, actor = null, approvalConfiguration = undefined) => {
+        const updatedUser = await apiClient.users.updateStatus(userId, status, actor, approvalConfiguration);
         const target = (get().users || []).find((entry) => entry.id === userId);
         const nextStatus = normalizeAccountStatus(updatedUser?.status || status);
 
@@ -753,34 +754,7 @@ const useAdminStore = create((set, get) => ({
         const nextCurrencyCode = String(currencyCode || '').toUpperCase();
         if (!normalizedUserId || !nextCurrencyCode) return null;
 
-        const existingUser = (get().users || []).find((entry) => String(entry?.id || '').trim() === normalizedUserId) || null;
-        const previousCurrencyCode = String(existingUser?.currency || 'USD').toUpperCase();
-        const previousCreditLimit = normalizeMoneyAmount(Math.max(0, toFiniteNumber(existingUser?.creditLimit, 0)));
-
-        // 1. Call the API — backend converts balance + returns updated user
         const updatedCurrencyUser = await apiClient.users.updateCurrency(normalizedUserId, nextCurrencyCode, actor);
-
-        if (previousCreditLimit > 0 && previousCurrencyCode !== nextCurrencyCode) {
-          try {
-            const useSystemStore = (await import('./useSystemStore')).default;
-            let currencies = useSystemStore.getState().currencies || [];
-
-            if (!Array.isArray(currencies) || currencies.length === 0) {
-              currencies = await useSystemStore.getState().loadCurrencies().catch(() => []);
-            }
-
-            const convertedCreditLimit = convertAmountBetweenCurrencies(
-              previousCreditLimit,
-              previousCurrencyCode,
-              nextCurrencyCode,
-              currencies
-            );
-
-            await get().updateUserCreditLimit(normalizedUserId, convertedCreditLimit, actor);
-          } catch (_error) {
-            // If credit-limit conversion fails, keep the currency update instead of blocking the flow.
-          }
-        }
 
         // 2. Force re-fetch the entire users list from DB (bulletproof — no manual patching)
         await get().loadUsers({ force: true });

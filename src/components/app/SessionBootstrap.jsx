@@ -51,6 +51,22 @@ const SessionBootstrap = () => {
   }, [logout]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncToken = (event) => {
+      if (event.key !== 'auth-storage' || !event.newValue || window.localStorage.getItem(event.key) !== event.newValue) return;
+      try {
+        const next = JSON.parse(event.newValue)?.state;
+        const current = useAuthStore.getState();
+        const nextId = String(next?.user?.id || next?.user?._id || '');
+        const currentId = String(current.user?.id || current.user?._id || '');
+        if (next?.isAuthenticated && next.token && current.isAuthenticated && currentId && currentId === nextId && current.token !== next.token) useAuthStore.setState({ token: next.token });
+      } catch { /* malformed storage is not a valid session update */ }
+    };
+    window.addEventListener('storage', syncToken);
+    return () => window.removeEventListener('storage', syncToken);
+  }, []);
+
+  useEffect(() => {
     if (!isAuthenticated || !token || !userId) return undefined;
 
     void refreshSessionProfile({ forceProfile: true });

@@ -464,7 +464,7 @@ const useAuthStore = create((set, get) => ({
 
       updateUserSession: (updates) => {
         const { user, token } = get();
-        if (user) {
+        if (user && token && readStoredAuthState().token === token) {
           const nextUser = { ...user, ...updates };
           const nextStatus = normalizeAccountStatus(nextUser?.status);
           set({
@@ -488,6 +488,7 @@ const useAuthStore = create((set, get) => ({
         try {
           const currentState = get();
           const currentUserId = currentState.user?.id;
+          const sourceToken = currentState.token;
           if (!currentUserId) return null;
 
           const hasFreshProfile = (
@@ -506,6 +507,9 @@ const useAuthStore = create((set, get) => ({
           profileRefreshRequest = apiClient.auth.getProfile(currentUserId)
             .then((profile) => {
               const current = get();
+              // An older profile response must not overwrite a later login,
+              // logout or step-up session in this tab.
+              if (!sourceToken || current.token !== sourceToken || readStoredAuthState().token !== sourceToken || current.user?.id !== currentUserId || !current.isAuthenticated) return null;
               const nextUser = { ...current.user, ...profile };
               const nextStatus = normalizeAccountStatus(profile?.status);
 

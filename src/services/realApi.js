@@ -320,10 +320,19 @@ export const handleHttpError = async (error, { retry, forceLogout = forceLogoutA
     if (!originalRequest._reauthAttempted) {
       originalRequest._reauthAttempted = true;
       try {
-        const previousActor = tokenActor(originalRequest.headers?.Authorization?.replace(/^Bearer /, '') || getStoredToken());
+        const headers = originalRequest.headers || {};
+        const sourceToken = String(headers.get?.('Authorization') || headers.Authorization || headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+        if (!sourceToken || sourceToken !== getStoredToken()) throw new Error('Session changed before confirmation.');
+        const previousActor = tokenActor(sourceToken);
         const nextToken = await requestReauthentication();
-        if (originalRequest.headers?.['Idempotency-Key'] && previousActor !== tokenActor(nextToken)) throw new Error('Financial operation belongs to another administrator. Verify its status before continuing.');
-        setStoredAuthTokens(nextToken, null);
+        if (!previousActor || previousActor !== tokenActor(nextToken)) throw new Error('Session changed during confirmation.');
+        const authStore = (await import('../store/useAuthStore')).default;
+        const storedToken = getStoredToken(); const inMemory = authStore.getState();
+        if (!inMemory.isAuthenticated) throw new Error('Session changed during confirmation.');
+        if (storedToken === sourceToken && inMemory.token === sourceToken) {
+          authStore.setState({ token: nextToken });
+          setStoredAuthTokens(nextToken, null);
+        } else if (storedToken !== nextToken || inMemory.token !== nextToken) throw new Error('Session changed during confirmation.');
         originalRequest.headers = { ...(originalRequest.headers || {}), Authorization: `Bearer ${nextToken}` };
         return retry(originalRequest);
       } catch {
@@ -1045,6 +1054,9 @@ const normaliseProvider = (p) => {
     apiKey: '',
     bearerToken: '',
     authType: p.credentialsConfigured ? 'bearer_token' : 'none',
+    credentialsConfigured: Boolean(p.credentialsConfigured),
+    credentialVersion: Number.isSafeInteger(Number(p.credentialVersion)) ? Number(p.credentialVersion) : null,
+    credentialUpdatedAt: p.credentialUpdatedAt || null,
     supplierType: 'api',
     // Status
     isActive: p.isActive !== false,
@@ -1542,6 +1554,12 @@ const realApi = {
       const refreshToken = data.refreshToken ?? data.refresh_token ?? null;
       setStoredAuthTokens(token, refreshToken);
       return { user, token };
+    },
+
+    requestStepUp: async () => unwrap(await http.post('/auth/step-up/request', {})),
+    verifyStepUp: async ({ tempToken, code }) => {
+      const data = unwrap(await http.post('/auth/step-up/verify', { tempToken, code }));
+      return { user: normaliseUser(data.user), token: data.token || data.accessToken };
     },
 
     generateTwoFactor: async () => {
@@ -2201,6 +2219,11 @@ const realApi = {
       return normaliseProvider(unwrap(res)?.provider || unwrap(res));
     },
 
+    rotateCredential: async (id, apiToken, expectedCredentialVersion) => {
+      const res = await http.post(`/admin/providers/${id}/credentials`, { apiToken, expectedCredentialVersion });
+      return normaliseProvider(unwrap(res)?.provider || unwrap(res));
+    },
+
     /**
      * PATCH /admin/providers/:id/toggle → toggles isActive
      */
@@ -2281,6 +2304,9 @@ const realApi = {
 
   // ── Users (Admin) ────────────────────────────────────────────────────────
   users: {
+    listFinancialEvidenceReviews: async (accountId) => unwrap(await http.get('/admin/financial-evidence-reviews', { params: { accountId } })),
+    openFinancialEvidenceReview: async (data) => unwrap(await http.post('/admin/financial-evidence-reviews', data)),
+    decideFinancialEvidenceReview: async (id, data) => unwrap(await http.post(`/admin/financial-evidence-reviews/${id}/decision`, data)),
     /**
      * GET /admin/users → sendPaginated(res, users[], pagination)
      * unwrap() returns the users array directly from paginated envelope.
@@ -2295,6 +2321,7 @@ const realApi = {
       role,
       status,
       email,
+      verified,
     } = {}) => {
       const normalizedSortBy = typeof sortBy === 'string' && sortBy.trim() ? sortBy.trim() : 'walletBalance';
       const normalizedSortOrder = String(sortOrder || '').trim().toLowerCase() === 'asc' ? 'asc' : 'desc';
@@ -2307,6 +2334,7 @@ const realApi = {
       if (role) query.set('role', String(role).toUpperCase());
       if (status) query.set('status', String(status).toUpperCase());
       if (email) query.set('email', String(email).trim());
+      if (verified !== undefined && verified !== null) query.set('verified', String(Boolean(verified)));
       const res = await http.get(`/admin/users?${query}`);
       const body = res.data || {};
       const data = body.data;
@@ -2363,11 +2391,15 @@ const realApi = {
      *
      * BE response shape (single user): { success, data: { user } }
      */
-    updateStatus: async (userId, status, _actorContext) => {
+    updateStatus: async (userId, status, _actorContext, approvalConfiguration = undefined) => {
       const normalised = (status || '').toLowerCase();
       if (normalised === 'active' || normalised === 'approved') {
-        const res = await http.patch(`/admin/users/${userId}/approve`);
-        return normaliseUser(unwrap(res)?.user || unwrap(res));
+        const actor = financialActor();
+        return withIdempotencyKey(['approval', actor, userId, JSON.stringify(approvalConfiguration || {})], async key => {
+          if (financialActor() !== actor) throw new Error('Administrator changed; verify the original approval before continuing.');
+          const res = await http.patch(`/admin/users/${userId}/approve`, approvalConfiguration, { headers: { 'Idempotency-Key': key } });
+          return normaliseUser(unwrap(res)?.user || unwrap(res));
+        });
       }
       if (normalised === 'denied' || normalised === 'rejected') {
         const res = await http.patch(`/admin/users/${userId}/reject`);
@@ -2565,8 +2597,13 @@ const realApi = {
      * BE Joi: { currency: 'USD' | 'SAR' | ... (3-letter ISO 4217) }
      */
     updateCurrency: async (userId, currencyCode, _actorContext) => {
-      const res = await http.patch(`/admin/users/${userId}/currency`, { currency: (currencyCode || '').toUpperCase() });
-      return normaliseUser(unwrap(res)?.user || unwrap(res));
+      const actor = financialActor();
+      const currency = (currencyCode || '').toUpperCase();
+      return withIdempotencyKey(['currency', actor, userId, currency], async key => {
+        if (financialActor() !== actor) throw new Error('Administrator changed; verify the original currency operation before continuing.');
+        const res = await http.patch(`/admin/users/${userId}/currency`, { currency }, { headers: { 'Idempotency-Key': key } });
+        return normaliseUser(unwrap(res)?.user || unwrap(res));
+      });
     },
 
     /**
