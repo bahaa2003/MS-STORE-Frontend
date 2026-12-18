@@ -471,7 +471,7 @@ const useAdminStore = create((set, get) => ({
           return walletTransactionsRequests.get(normalizedUserId);
         }
 
-        const request = Promise.resolve(apiClient.adminWallets?.getTransactionsByUserId?.(normalizedUserId) || [])
+        const request = Promise.resolve(apiClient.adminWallets?.getTransactionsByUserId?.(normalizedUserId, { all: true }) || [])
           .then((items) => {
             const nextItems = Array.isArray(items) ? items : [];
 

@@ -387,6 +387,7 @@ http.interceptors.response.use(
 
 /** Unwrap the standard BE envelope: { success, data } → data */
 const unwrap = (res) => res.data?.data ?? res.data;
+const MAX_LEDGER_PAGES = 200;
 
 const toFiniteNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -2671,7 +2672,7 @@ const realApi = {
      * GET /admin/wallets/:userId/transactions
      * GET /wallet/users/:userId/transactions (fallback)
      */
-    getTransactionsByUserId: async (userId, { page = 1, limit = 50, from, to } = {}) => {
+    getTransactionsByUserId: async (userId, { page = 1, limit = 100, from, to, all = false } = {}) => {
       const normalizedUserId = String(userId || '').trim();
       if (!normalizedUserId) return [];
 
@@ -2688,11 +2689,27 @@ const realApi = {
 
       let lastError = null;
 
+      const extractItems = (res) => {
+        const data = unwrap(res);
+        return Array.isArray(data) ? data : (data?.transactions || data?.items || data?.data || []);
+      };
+
       for (const endpoint of endpoints) {
         try {
           const res = await http.get(endpoint, { params });
-          const data = unwrap(res);
-          const items = Array.isArray(data) ? data : (data?.transactions || data?.items || data?.data || []);
+          let items = extractItems(res);
+
+          // The backend caps every page (max 100). With `all`, walk the remaining pages
+          // so the ledger shows EVERY operation, not just the first page.
+          if (all) {
+            const totalPages = Number(res.data?.pagination?.pages) || 1;
+            const lastPage = Math.min(totalPages, MAX_LEDGER_PAGES);
+            for (let nextPage = page + 1; nextPage <= lastPage; nextPage += 1) {
+              const nextRes = await http.get(endpoint, { params: { ...params, page: nextPage } });
+              items = items.concat(extractItems(nextRes));
+            }
+          }
+
           return items
             .map((entry) => normaliseWalletTransaction(entry, normalizedUserId))
             .filter(Boolean);

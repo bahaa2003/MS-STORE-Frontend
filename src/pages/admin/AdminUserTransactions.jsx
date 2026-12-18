@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Eye,
   PlusCircle,
@@ -21,6 +23,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import DashboardDateRangeFilter from '../../components/admin-dashboard/DashboardDateRangeFilter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/Table';
 import { useToast } from '../../components/ui/Toast';
 import { formatDateTime, formatNumber, getNumericLocale } from '../../utils/intl';
@@ -33,6 +36,21 @@ import {
   resolveWalletTransactionExecutionCurrency,
   resolveWalletTransactionOriginalCurrency,
 } from '../../utils/transactionCurrency';
+
+const PAGE_SIZE = 20;
+
+const toDateInputValue = (value) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const parseDateInputValue = (value) => {
+  const [year, month, day] = String(value || '').split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const parsed = new Date(year, month - 1, day);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
 
 const asNumber = (value) => {
   const parsed = Number(value);
@@ -232,6 +250,10 @@ const AdminUserTransactions = () => {
   const [targetBalance, setTargetBalance] = useState('');
   const [isBalanceUpdating, setIsBalanceUpdating] = useState(false);
   const [detailsItem, setDetailsItem] = useState(null);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const todayInputValue = useMemo(() => toDateInputValue(new Date()), []);
 
   const isArabic = String(i18n.resolvedLanguage || i18n.language || 'ar').toLowerCase().startsWith('ar');
   const locale = getNumericLocale(isArabic ? 'ar-EG' : 'en-US');
@@ -366,13 +388,43 @@ const AdminUserTransactions = () => {
     }),
     [currencies, displayCurrencyCode, operations, walletOperations]
   );
+  // Date filter (same range picker as the admin dashboard); day boundaries are local time.
+  const filteredOperations = useMemo(() => {
+    if (!startDate && !endDate) return displayOperations;
+    const from = startDate ? parseDateInputValue(startDate)?.getTime() : null;
+    const toDay = endDate ? parseDateInputValue(endDate) : null;
+    const to = toDay ? new Date(toDay.getFullYear(), toDay.getMonth(), toDay.getDate() + 1).getTime() : null;
+    return displayOperations.filter((entry) => {
+      const time = new Date(entry.date || 0).getTime();
+      if (!Number.isFinite(time)) return false;
+      if (from !== null && time < from) return false;
+      if (to !== null && time >= to) return false;
+      return true;
+    });
+  }, [displayOperations, endDate, startDate]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOperations.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedOperations = useMemo(
+    () => filteredOperations.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredOperations, safePage]
+  );
+
+  useEffect(() => { setCurrentPage(1); }, [startDate, endDate, userId]);
+
+  const formatRangeDate = (value) => {
+    const parsed = parseDateInputValue(value);
+    if (!parsed) return isArabic ? 'غير محدد' : 'Not set';
+    return formatDateTime(parsed, locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  };
+
   const creditTotal = useMemo(
-    () => displayOperations.reduce((sum, entry) => (entry.convertedAmount > 0 ? sum + entry.convertedAmount : sum), 0),
-    [displayOperations]
+    () => filteredOperations.reduce((sum, entry) => (entry.convertedAmount > 0 ? sum + entry.convertedAmount : sum), 0),
+    [filteredOperations]
   );
   const debitTotal = useMemo(
-    () => Math.abs(displayOperations.reduce((sum, entry) => (entry.convertedAmount < 0 ? sum + entry.convertedAmount : sum), 0)),
-    [displayOperations]
+    () => Math.abs(filteredOperations.reduce((sum, entry) => (entry.convertedAmount < 0 ? sum + entry.convertedAmount : sum), 0)),
+    [filteredOperations]
   );
   const operationsSourceNote = walletOperations.length
     ? (isArabic ? 'السجل المباشر من مسار المحفظة' : 'Live wallet route')
@@ -539,7 +591,7 @@ const AdminUserTransactions = () => {
         <SummaryCard
           icon={ReceiptText}
           label={isArabic ? 'حركات المحفظة' : 'Wallet movements'}
-          value={formatNumber(displayOperations.length, locale)}
+          value={formatNumber(filteredOperations.length, locale)}
           note={operationsSourceNote}
         />
         <SummaryCard
@@ -606,17 +658,30 @@ const AdminUserTransactions = () => {
             <h2 className="text-[13px] font-semibold text-[var(--color-text)] sm:text-base">{isArabic ? 'سجل الحركة' : 'Movement ledger'}</h2>
             <p className="mt-0.5 text-[10px] text-[var(--color-text-secondary)]">{operationsSourceNote}</p>
           </div>
-          <Badge variant="secondary" className="px-2 py-0.5 text-[10px]">{formatNumber(displayOperations.length, locale)}</Badge>
+          <Badge variant="secondary" className="px-2 py-0.5 text-[10px]">{formatNumber(filteredOperations.length, locale)}</Badge>
         </div>
 
-        {!displayOperations.length ? (
+        <div className="mb-2 flex justify-center sm:mb-3 sm:justify-start">
+          <DashboardDateRangeFilter
+            isArabic={isArabic}
+            formatRangeDate={formatRangeDate}
+            todayInputValue={todayInputValue}
+            startDate={startDate}
+            endDate={endDate}
+            onRangeChange={(from, to) => { setStartDate(from); setEndDate(to); }}
+          />
+        </div>
+
+        {!filteredOperations.length ? (
           <div className="rounded-[var(--radius-lg)] border border-dashed border-[color:rgb(var(--color-border-rgb)/0.72)] p-4 text-center text-[11px] text-[var(--color-text-secondary)] sm:text-sm">
-            {isArabic ? 'لا توجد حركات محفوظة لهذه المحفظة حتى الآن.' : 'No wallet movements found for this user yet.'}
+            {displayOperations.length
+              ? (isArabic ? 'لا توجد حركات في هذه الفترة.' : 'No movements in this date range.')
+              : (isArabic ? 'لا توجد حركات محفوظة لهذه المحفظة حتى الآن.' : 'No wallet movements found for this user yet.')}
           </div>
         ) : null}
 
         <div className="space-y-1 lg:hidden">
-          {displayOperations.map((item) => (
+          {pagedOperations.map((item) => (
             <div key={item.id} className="rounded-[var(--radius-lg)] border border-[color:rgb(var(--color-border-rgb)/0.74)] p-2">
               <div className="flex items-start justify-between gap-1.5">
                 <div className="min-w-0">
@@ -671,7 +736,7 @@ const AdminUserTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {displayOperations.map((item) => (
+              {pagedOperations.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
                     {item.source === 'wallet'
@@ -721,6 +786,23 @@ const AdminUserTransactions = () => {
             </TableBody>
           </Table>
         </div>
+
+        {filteredOperations.length > PAGE_SIZE ? (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[color:rgb(var(--color-border-rgb)/0.6)] pt-3">
+            <Button size="sm" variant="outline" disabled={safePage <= 1} onClick={() => setCurrentPage(safePage - 1)} className="h-8 gap-1 px-2 text-[11px] sm:h-9 sm:text-sm">
+              {isArabic ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+              {isArabic ? 'السابق' : 'Previous'}
+            </Button>
+            <span className="text-[11px] text-[var(--color-text-secondary)] sm:text-sm">
+              {isArabic ? 'صفحة' : 'Page'} {formatNumber(safePage, locale)} / {formatNumber(totalPages, locale)}
+              {' · '}{formatNumber(filteredOperations.length, locale)} {isArabic ? 'حركة' : 'moves'}
+            </span>
+            <Button size="sm" variant="outline" disabled={safePage >= totalPages} onClick={() => setCurrentPage(safePage + 1)} className="h-8 gap-1 px-2 text-[11px] sm:h-9 sm:text-sm">
+              {isArabic ? 'التالي' : 'Next'}
+              {isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </Button>
+          </div>
+        ) : null}
       </Card>
       </>
       ) : null}
