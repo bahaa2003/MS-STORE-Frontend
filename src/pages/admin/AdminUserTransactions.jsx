@@ -39,6 +39,16 @@ import {
 
 const PAGE_SIZE = 20;
 
+// 1 2 3 … N with ellipses around the current page.
+const buildPageList = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  if (current <= 3) { pages.add(2); pages.add(3); pages.add(4); }
+  if (current >= total - 2) { pages.add(total - 1); pages.add(total - 2); pages.add(total - 3); }
+  const sorted = [...pages].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
+  return sorted.flatMap((page, index) => (index > 0 && page - sorted[index - 1] > 1 ? ['gap-' + page, page] : [page]));
+};
+
 const toDateInputValue = (value) => {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -788,20 +798,33 @@ const AdminUserTransactions = () => {
         </div>
 
         {filteredOperations.length > PAGE_SIZE ? (
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[color:rgb(var(--color-border-rgb)/0.6)] pt-3">
-            <Button size="sm" variant="outline" disabled={safePage <= 1} onClick={() => setCurrentPage(safePage - 1)} className="h-8 gap-1 px-2 text-[11px] sm:h-9 sm:text-sm">
-              {isArabic ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-              {isArabic ? 'السابق' : 'Previous'}
-            </Button>
-            <span className="text-[11px] text-[var(--color-text-secondary)] sm:text-sm">
-              {isArabic ? 'صفحة' : 'Page'} {formatNumber(safePage, locale)} / {formatNumber(totalPages, locale)}
-              {' · '}{formatNumber(filteredOperations.length, locale)} {isArabic ? 'حركة' : 'moves'}
-            </span>
-            <Button size="sm" variant="outline" disabled={safePage >= totalPages} onClick={() => setCurrentPage(safePage + 1)} className="h-8 gap-1 px-2 text-[11px] sm:h-9 sm:text-sm">
-              {isArabic ? 'التالي' : 'Next'}
-              {isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </Button>
-          </div>
+          <nav aria-label={isArabic ? 'صفحات الحركات' : 'Movements pages'} className="mt-3 space-y-2 border-t border-[color:rgb(var(--color-border-rgb)/0.6)] pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              <Button size="sm" variant="outline" disabled={safePage <= 1} onClick={() => setCurrentPage(safePage - 1)} aria-label={isArabic ? 'السابق' : 'Previous'} className="h-8 w-8 px-0 sm:h-9 sm:w-9">
+                {isArabic ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+              </Button>
+              {buildPageList(safePage, totalPages).map((entry) => (typeof entry === 'string' ? (
+                <span key={entry} className="px-1 text-[var(--color-text-secondary)]">…</span>
+              ) : (
+                <Button
+                  key={entry}
+                  size="sm"
+                  variant={entry === safePage ? 'primary' : 'outline'}
+                  aria-current={entry === safePage ? 'page' : undefined}
+                  onClick={() => setCurrentPage(entry)}
+                  className="h-8 min-w-8 px-2 text-[11px] sm:h-9 sm:min-w-9 sm:text-sm"
+                >
+                  {formatNumber(entry, locale)}
+                </Button>
+              )))}
+              <Button size="sm" variant="outline" disabled={safePage >= totalPages} onClick={() => setCurrentPage(safePage + 1)} aria-label={isArabic ? 'التالي' : 'Next'} className="h-8 w-8 px-0 sm:h-9 sm:w-9">
+                {isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </Button>
+            </div>
+            <p className="text-center text-[11px] text-[var(--color-text-secondary)]">
+              {isArabic ? 'صفحة' : 'Page'} {formatNumber(safePage, locale)} / {formatNumber(totalPages, locale)} · {formatNumber(filteredOperations.length, locale)} {isArabic ? 'حركة' : 'moves'}
+            </p>
+          </nav>
         ) : null}
       </Card>
       </>
