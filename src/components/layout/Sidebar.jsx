@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  Gift,
+  Share2,
   Building2,
   ChevronLeft,
   Check,
@@ -169,11 +171,13 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
     },
     { icon: Heart, label: dir === 'rtl' ? 'المفضلة' : 'Favorites', path: '/favorites', roles: ['customer'], badge: favoriteCount },
     { icon: Target, label: 'بيع التارجت', path: '/buy-target', roles: ['customer'] },
+    { icon: Gift, label: dir === 'rtl' ? 'رابط الإحالة اكسب واسحب' : 'Referral Link — Earn & Withdraw', path: '/referral', roles: ['customer'], visible: (currentUser) => currentUser?.referralEnabled === true },
     { icon: Users, label: t('sidebar.users'), path: '/admin/users', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_USERS },
     { icon: UserCog, label: t('sidebar.supervisors'), path: '/admin/supervisors', roles: ['admin'] },
     { icon: MonitorCog, label: 'مراقبة المشرفين', path: '/admin/supervisor-monitoring', roles: ['admin'] },
     { icon: Users, label: t('sidebar.groupsManager'), path: '/admin/groups', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_GROUPS },
     { icon: Package, label: t('sidebar.productsManager'), path: '/admin/products', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_PRODUCTS },
+    { icon: Share2, label: dir === 'rtl' ? 'أرباح كود الإحالة' : 'Referral Earnings', path: '/admin/referrals', roles: ['admin'] },
     { icon: PackageSearch, label: dir === 'rtl' ? 'استرداد المنتجات' : 'Product recovery', path: '/admin/product-recovery', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_PRODUCTS },
     {
       icon: ShoppingBag,

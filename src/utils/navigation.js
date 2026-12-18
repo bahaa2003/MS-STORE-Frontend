@@ -21,6 +21,7 @@ const ADMIN_SIDEBAR_PATHS = new Set([
 ]);
 
 const CUSTOMER_SIDEBAR_PATHS = new Set([
+  '/referral',
   '/wallet',
   '/orders',
   '/account',

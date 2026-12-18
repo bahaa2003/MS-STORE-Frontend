@@ -1236,6 +1236,27 @@ const AdminUsers = () => {
                   {selectedUser?.isApiEnabled ? 'إيقاف' : 'تفعيل'}
                 </Button>
               </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[color:rgb(var(--color-surface-rgb)/0.68)] p-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--color-text)]">تفعيل صفحة ورابط الإحالة</p>
+                  <p className="mt-0.5 text-[10px] text-[var(--color-text-secondary)]">{selectedUser?.referralEnabled ? 'مفعّل لهذا المستخدم' : 'غير مفعّل لهذا المستخدم'}</p>
+                </div>
+                <Button
+                  variant={selectedUser?.referralEnabled ? 'outline' : 'default'}
+                  className={compactButtonClassName}
+                  disabled={!canManageUsers}
+                  onClick={async () => {
+                    try {
+                      const enabled = !selectedUser.referralEnabled;
+                      const updated = await updateUserProfile(selectedUser.id, { referralEnabled: enabled }, actor);
+                      syncSelectedUser(updated || { ...selectedUser, referralEnabled: enabled });
+                    } catch (error) { addToast(error?.message || 'تعذر تحديث تفعيل الإحالة', 'error'); }
+                  }}
+                >
+                  {selectedUser?.referralEnabled ? 'إيقاف' : 'تفعيل'}
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-2.5 rounded-[var(--radius-lg)] border border-[color:rgb(var(--color-border-rgb)/0.84)] p-3.5">

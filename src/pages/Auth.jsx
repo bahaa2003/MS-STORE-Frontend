@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  clearReferralBridge,
+  persistReferralBridge,
+  readReferralBridge,
+  readReferralCodeFromSearch,
+} from '../utils/referralCode';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -94,6 +100,7 @@ const Auth = () => {
   const [name, setName] = useState('');
   const [country, setCountry] = useState('US');
   const [currency, setCurrency] = useState('USD');
+  const [referralCode, setReferralCode] = useState(() => readReferralCodeFromSearch(window.location.search) || readReferralBridge());
   const [countries] = useState(COUNTRY_CATALOG);
   const [errors, setErrors] = useState({});
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
@@ -138,6 +145,12 @@ const countryOptions = useMemo(() => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const mode = String(params.get('mode') || '').toLowerCase();
+    const codeFromLink = readReferralCodeFromSearch(location.search);
+
+    if (codeFromLink) {
+      setReferralCode(codeFromLink);
+      persistReferralBridge(codeFromLink);
+    }
 
     if (mode === 'signup') {
       setIsLogin(false);
@@ -414,7 +427,10 @@ const countryOptions = useMemo(() => {
           country,
           currency,
           signupMethod: 'email',
+          referralCode: referralCode.trim().toUpperCase(),
         });
+
+    if (!isLogin && result && result.ok !== false) clearReferralBridge();
 
     if (isLogin && result?.requires2FA) {
       setTwoFactorChallenge(result);
@@ -755,6 +771,27 @@ const countryOptions = useMemo(() => {
                         ))}
                       </select>
                       {errors.currency && <p className="mt-1.5 text-xs text-[var(--color-error)]">{errors.currency}</p>}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
+                        {dir === 'rtl' ? 'كود الدعوة (اختياري)' : 'Invitation code (optional)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={referralCode}
+                        onChange={(event) => setReferralCode(event.target.value.toUpperCase())}
+                        placeholder={dir === 'rtl' ? 'أدخل كود الدعوة إن وجد' : 'Enter an invitation code'}
+                        autoComplete="off"
+                        maxLength={32}
+                        dir="ltr"
+                        className={cn(authSelectClassName, styles.authSelect)}
+                      />
+                      {readReferralCodeFromSearch(location.search) && referralCode ? (
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          {dir === 'rtl' ? 'تمت إضافة كود الدعوة تلقائيًا من الرابط.' : 'The invitation code was added automatically from the link.'}
+                        </p>
+                      ) : null}
                     </div>
                   </StepTwo>
                 ) : null}

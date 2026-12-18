@@ -24,7 +24,7 @@ export default function BulkUserActions({ users, onClose, onRefresh, canManageUs
   const filtered = useMemo(() => products.filter((p) => String(p.name || '').toLowerCase().includes(search.trim().toLowerCase())), [products, search]);
   const toggle = (id) => setSelected((items) => items.includes(id) ? items.filter((v) => v !== id) : [...items, id]);
   const run = async (action) => {
-    const descriptions = { apiOff: 'إيقاف API للحسابات', apiOn: 'تفعيل API للحسابات', suspend: 'رفض أو إيقاف الحسابات', delete: 'حذف الحسابات', price: 'تعيين السعر للمنتجات والمستخدمين', productApiOff: 'إخفاء المنتجات من API للمستخدمين', productApiOn: 'إظهار المنتجات في API للمستخدمين' };
+    const descriptions = { referralOn: 'تفعيل الإحالة للمستخدمين', referralOff: 'إيقاف الإحالة للمستخدمين', apiOff: 'إيقاف API للحسابات', apiOn: 'تفعيل API للحسابات', suspend: 'رفض أو إيقاف الحسابات', delete: 'حذف الحسابات', price: 'تعيين السعر للمنتجات والمستخدمين', productApiOff: 'إخفاء المنتجات من API للمستخدمين', productApiOn: 'إظهار المنتجات في API للمستخدمين' };
     const productAction = ['price', 'productApiOff', 'productApiOn'].includes(action);
     if (productAction && !selected.length) { setMessage('حدد منتجًا واحدًا على الأقل.'); return; }
     const rawPrice = price.trim();
@@ -36,7 +36,8 @@ export default function BulkUserActions({ users, onClose, onRefresh, canManageUs
     for (const user of users) {
       for (const productId of productAction ? selected : [null]) {
         try {
-          if (action === 'apiOff' || action === 'apiOn') await apiClient.users.updateProfile(user.id, { isApiEnabled: action === 'apiOn' });
+          if (action === 'referralOn' || action === 'referralOff') await apiClient.users.updateProfile(user.id, { referralEnabled: action === 'referralOn' });
+          else if (action === 'apiOff' || action === 'apiOn') await apiClient.users.updateProfile(user.id, { isApiEnabled: action === 'apiOn' });
           else if (action === 'suspend') await apiClient.users.updateStatus(user.id, 'rejected');
           else if (action === 'delete') await apiClient.users.delete(user.id);
           else if (action === 'price') await apiClient.users.setUserProductPrice(user.id, productId, rawPrice);
@@ -64,6 +65,7 @@ export default function BulkUserActions({ users, onClose, onRefresh, canManageUs
       <div className="space-y-3 rounded-2xl border border-[var(--color-border)] p-4"><div className="flex items-center gap-2"><Shield className="h-4 w-4 text-[var(--color-primary)]" /><h3 className="text-sm font-black">إدارة الحسابات</h3></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {canManageUsers && <><button type="button" className={button} disabled={busy} onClick={() => run('apiOff')}>إيقاف API</button><button type="button" className={button} disabled={busy} onClick={() => run('apiOn')}>تفعيل API</button><button type="button" className={`${button} text-red-600`} disabled={busy} onClick={() => run('delete')}>حذف المستخدمين</button></>}
+          {canManageUsers && <><button type="button" className={button} disabled={busy} onClick={() => run('referralOn')}>تفعيل الإحالة</button><button type="button" className={button} disabled={busy} onClick={() => run('referralOff')}>إيقاف الإحالة</button></>}
           {canConfirmAccounts && <button type="button" className={`${button} text-red-600`} disabled={busy} onClick={() => run('suspend')}>رفض أو إيقاف الحسابات</button>}
         </div>
       </div>

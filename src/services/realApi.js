@@ -24,6 +24,7 @@ import {
 import { resolveImageUrl } from '../utils/imageUrl';
 import { getAccountAccessRoute, normalizeAccountStatus } from '../utils/accountStatus';
 import { withIdempotencyKey } from '../utils/idempotency';
+import { readReferralBridge, readReferralCodeFromSearch } from '../utils/referralCode';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
@@ -1268,6 +1269,168 @@ const buildTargetOrderFormData = (payload = {}) => {
   return formData;
 };
 
+const normalizeReferralCurrency = (value, fallback = 'USD') =>
+  String(value || fallback).trim().toUpperCase();
+
+const normalizeReferralNumber = (value, fallback = 0) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const referralPayoutStatusToUi = (status) => {
+  const code = String(status || '').trim().toUpperCase();
+  if (code === 'PAID' || code === 'COMPLETED' || code === 'SUCCESS') return 'completed';
+  if (code === 'REJECTED' || code === 'FAILED') return 'failed';
+  return 'processing';
+};
+
+const normalizeSubAgentRequest = (request = {}) => ({
+  ...request,
+  id: request.id || request._id || '',
+  userId: request.userId || request.user?.id || '',
+  name: request.name || request.user?.name || '',
+  email: request.email || request.user?.email || '',
+  message: request.message || request.notes || '',
+  proofImage: resolveImageUrl(request.proofImage || request.proofUrl || ''),
+  proofUrl: resolveImageUrl(request.proofUrl || request.proofImage || ''),
+  status: String(request.status || request.statusCode || 'pending').toLowerCase(),
+  statusCode: String(request.statusCode || request.status || 'PENDING').toUpperCase(),
+  currentGroup: request.currentGroup || request.user?.group || null,
+  approvedGroup: request.approvedGroup || null,
+  rejectionReason: request.rejectionReason || null,
+  createdAt: request.createdAt || null,
+  reviewedAt: request.reviewedAt || null,
+});
+
+const normalizeReferralCommission = (commission = {}) => {
+  const referredUser = commission.referredUser || commission.referredUserId || {};
+  return {
+    ...commission,
+    id: commission.id || commission._id || '',
+    referredUser: typeof referredUser === 'object' ? {
+      id: referredUser.id || referredUser._id || '',
+      name: referredUser.name || '',
+      email: referredUser.email || '',
+    } : null,
+    sourceType: commission.sourceType || '',
+    sourceDate: commission.sourceCompletedAt || commission.sourceDate || commission.createdAt || null,
+    originalAmount: commission.originalAmount || '0.000000',
+    originalCurrency: normalizeReferralCurrency(commission.originalCurrency),
+    commissionPercent: commission.commissionPercentSnapshot || commission.commissionPercent || '0',
+    amount: commission.commissionAmountReferrerCurrency || commission.amount || '0.000000',
+    currency: normalizeReferralCurrency(commission.referrerCurrency || commission.currency),
+    status: String(commission.status || '').toLowerCase(),
+    statusCode: String(commission.status || '').toUpperCase(),
+    createdAt: commission.createdAt || null,
+  };
+};
+
+const normalizeReferralPayout = (payout = {}, { includeFullExternal = false } = {}) => {
+  const summary = payout.externalPaymentSummary || payout.externalSummary || {};
+  const fullDetails = includeFullExternal ? (payout.externalPaymentDetails || {}) : {};
+  const external = { ...summary, ...fullDetails };
+  return {
+    ...payout,
+    id: payout.id || payout._id || '',
+    user: payout.user || null,
+    ownerName: payout.ownerName || payout.user?.name || '',
+    ownerEmail: payout.ownerEmail || payout.user?.email || '',
+    ownerAvatar: resolveUserAvatar(payout.user || {}, payout.user?.email || payout.user?.name || ''),
+    method: payout.methodAlias || payout.withdrawalMethod || String(payout.method || 'wallet').toLowerCase(),
+    methodName: payout.methodName || external.methodType || payout.methodAlias || payout.withdrawalMethod || payout.method || 'wallet',
+    amount: normalizeReferralNumber(payout.amount),
+    requestedAmount: normalizeReferralNumber(payout.requestedAmount ?? payout.amount),
+    currency: normalizeReferralCurrency(payout.currency, 'EGP'),
+    status: referralPayoutStatusToUi(payout.statusCode || payout.status),
+    statusCode: String(payout.statusCode || payout.status || '').toUpperCase(),
+    createdAt: payout.createdAt || null,
+    completedAt: payout.completedAt || payout.paidAt || null,
+    reviewedAt: payout.reviewedAt || null,
+    rejectionReason: payout.rejectionReason || null,
+    accountHolder: external.accountName || '',
+    accountNumber: external.phoneNumber || external.accountNumber || external.iban || external.walletAddress || '',
+    phone: external.phoneNumber || external.accountNumber || '',
+    reference: payout.externalTransactionReference || payout.externalTransactionReferenceFull || '',
+    receiptImage: resolveImageUrl(payout.receiptImage || payout.paymentProofUrl || ''),
+    raw: payout,
+  };
+};
+
+const normalizeReferralCustomer = (customer = {}, fallbackCurrency = 'USD', index = 0) => ({
+  ...customer,
+  id: customer.id || customer._id || `referral-${index}`,
+  name: customer.name || customer.username || customer.email || `Customer ${index + 1}`,
+  email: customer.email || '',
+  avatar: resolveUserAvatar(customer, customer.email || customer.name || `Customer ${index + 1}`),
+  addedAmount: normalizeReferralNumber(customer.addedAmount ?? customer.totalDeposits ?? customer.depositsTotal ?? customer.topupTotal),
+  earnings: normalizeReferralNumber(customer.earnings ?? customer.referralEarnings ?? customer.commission),
+  currency: normalizeReferralCurrency(customer.currency, fallbackCurrency),
+  invitedAt: customer.invitedAt || customer.referredAt || customer.createdAt || null,
+  expiresAt: customer.expiresAt || customer.referralEligibleUntil || null,
+});
+
+const normalizeReferralDashboard = (dashboard = {}, user = {}) => {
+  const currency = normalizeReferralCurrency(dashboard.displayCurrency || dashboard.walletCurrency || user.currency);
+  const invitedUsers = Array.isArray(dashboard.invitedUsers || dashboard.referredCustomers)
+    ? (dashboard.invitedUsers || dashboard.referredCustomers).map((customer, index) => normalizeReferralCustomer(customer, currency, index))
+    : [];
+  return {
+    ...dashboard,
+    referralCode: dashboard.referralCode || user.referralCode || user.inviteCode || '',
+    referralLinkPath: dashboard.referralLinkPath || '',
+    walletCurrency: currency,
+    displayCurrency: currency,
+    referralCount: normalizeReferralNumber(dashboard.referralCount ?? invitedUsers.length),
+    invitedUsers,
+    referredCustomers: invitedUsers,
+    availableEarnings: dashboard.availableEarnings || {},
+    lockedEarnings: dashboard.lockedEarnings || {},
+    paidEarnings: dashboard.paidEarnings || {},
+    displayAvailableEarnings: dashboard.displayAvailableEarnings || dashboard.availableEarnings?.[currency] || '0.000000',
+    currentGroup: dashboard.currentGroup || null,
+    resellerStatus: dashboard.resellerStatus || 'NONE',
+  };
+};
+
+const normalizeReferralPayoutMethod = (method = {}, index = 0) => ({
+  id: String(method.id || method.code || `method-${index}`).trim().toLowerCase(),
+  name: String(method.name || method.label || method.id || `Method ${index + 1}`).trim(),
+  enabled: method.enabled !== false && method.isActive !== false,
+  requiresAccount: method.requiresAccount !== false && String(method.id || method.code || '').toLowerCase() !== 'wallet',
+  discountPercent: Math.min(100, Math.max(0, normalizeReferralNumber(method.discountPercent))),
+  kind: method.kind || (String(method.id || '').toLowerCase() === 'wallet' ? 'wallet_credit' : 'manual_external'),
+  sortOrder: normalizeReferralNumber(method.sortOrder, index),
+});
+
+const normalizeAdminReferralAgent = (agent = {}, index = 0) => {
+  const currency = normalizeReferralCurrency(agent.currency, 'EGP');
+  const referrals = Array.isArray(agent.referrals)
+    ? agent.referrals.map((entry, referralIndex) => normalizeReferralCustomer(entry, currency, referralIndex))
+    : [];
+  const withdrawals = Array.isArray(agent.withdrawals)
+    ? agent.withdrawals.map(normalizeReferralPayout)
+    : [];
+  return {
+    ...agent,
+    id: agent.id || agent._id || `owner-${index}`,
+    name: agent.name || agent.username || agent.email || `User ${index + 1}`,
+    email: agent.email || '',
+    avatar: resolveUserAvatar(agent, agent.email || agent.name),
+    code: agent.code || agent.referralCode || agent.inviteCode || '—',
+    currency,
+    referrals,
+    withdrawals,
+    earnings: normalizeReferralNumber(agent.earnings ?? agent.referralRewards ?? agent.referralEarnings),
+    availableEarnings: normalizeReferralNumber(agent.availableEarnings),
+    lockedEarnings: normalizeReferralNumber(agent.lockedEarnings),
+    paidEarnings: normalizeReferralNumber(agent.paidEarnings),
+    withdrawn: normalizeReferralNumber(agent.withdrawn),
+    currentCommissionPercent: normalizeReferralNumber(agent.currentCommissionPercent ?? agent.defaultCommissionPercent),
+    referralCommissionPercentOverride: agent.referralCommissionPercentOverride ?? null,
+    group: agent.group || null,
+  };
+};
+
 /**
  * Normalise a currency from BE to FE shape.
  *
@@ -1673,6 +1836,7 @@ const realApi = {
       };
 
       if (userData.username) payload.username = userData.username;
+      if (userData.referralCode) payload.referralCode = String(userData.referralCode).trim().toUpperCase();
 
       const res = await http.post('/auth/register', payload);
       const data = unwrap(res);
@@ -2558,6 +2722,7 @@ const realApi = {
       if (updates.balance !== undefined) body.balance = Number(updates.balance);
       if (updates.currentBalance !== undefined) body.currentBalance = Number(updates.currentBalance);
       if (updates.isApiEnabled !== undefined) body.isApiEnabled = Boolean(updates.isApiEnabled);
+      if (updates.referralEnabled !== undefined) body.referralEnabled = Boolean(updates.referralEnabled);
 
       const isSelf = actorContext?.id === userId;
       const url = isSelf ? '/users/me' : `/admin/users/${userId}`;
@@ -2736,6 +2901,231 @@ const realApi = {
   },
 
   // ── Maintenance mode (public status, admin-only toggle) ──────────────────
+  referrals: {
+    dashboard: async ({ limit = 50 } = {}) => {
+      const res = await http.get('/me/referrals/dashboard', { params: { limit } });
+      const data = unwrap(res);
+      const user = getStoredAuthState()?.user || {};
+      return normalizeReferralDashboard(data?.dashboard || data, user);
+    },
+
+    commissions: async ({ page = 1, limit = 50, status, currency } = {}) => {
+      const params = { page, limit };
+      if (status) params.status = status;
+      if (currency) params.currency = normalizeReferralCurrency(currency);
+      const res = await http.get('/me/referral-commissions', { params });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.commissions || data?.data || []);
+      return {
+        commissions: items.map(normalizeReferralCommission),
+        pagination: res.data?.pagination || data?.pagination || null,
+      };
+    },
+
+    summary: async () => {
+      const res = await http.get('/me/referral-commissions/summary');
+      return unwrap(res);
+    },
+
+    payoutMethods: async () => {
+      const res = await http.get('/me/referral-payout-methods');
+      const data = unwrap(res);
+      const methods = Array.isArray(data) ? data : (data?.methods || []);
+      return methods.map(normalizeReferralPayoutMethod).filter((method) => method.enabled);
+    },
+
+    currentSubAgentRequest: async () => {
+      const res = await http.get('/me/sub-agent-requests/current');
+      const data = unwrap(res);
+      return {
+        ...data,
+        request: data?.request ? normalizeSubAgentRequest(data.request) : null,
+        currentGroup: data?.currentGroup || null,
+      };
+    },
+
+    subAgentRequests: async ({ page = 1, limit = 50 } = {}) => {
+      const res = await http.get('/me/sub-agent-requests', { params: { page, limit } });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.requests || data?.data || []);
+      return {
+        requests: items.map(normalizeSubAgentRequest),
+        pagination: res.data?.pagination || data?.pagination || null,
+      };
+    },
+
+    createSubAgentRequest: async ({ message, proofFile }) => {
+      const formData = new FormData();
+      formData.append('message', String(message || '').trim());
+      if (proofFile) formData.append('proofImage', proofFile);
+      const res = await http.post('/me/sub-agent-requests', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const data = unwrap(res);
+      return normalizeSubAgentRequest(data?.request || data);
+    },
+
+    payouts: async ({ page = 1, limit = 50, status, method, currency } = {}) => {
+      const params = { page, limit };
+      if (status) params.status = status;
+      if (method) params.method = method;
+      if (currency) params.currency = normalizeReferralCurrency(currency);
+      const res = await http.get('/me/referral-payouts', { params });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.payouts || data?.data || []);
+      return {
+        payouts: items.map(normalizeReferralPayout),
+        pagination: res.data?.pagination || data?.pagination || null,
+      };
+    },
+
+    createPayout: async (payload = {}) => {
+      const methodId = String(payload.method || payload.withdrawalMethod || 'wallet').trim().toLowerCase();
+      const body = {
+        method: methodId === 'wallet' ? 'wallet' : methodId,
+        currency: normalizeReferralCurrency(payload.currency),
+        amount: String(payload.amount || '').trim(),
+        idempotencyKey: payload.idempotencyKey || createClientIdempotencyKey(),
+      };
+      if (methodId !== 'wallet') {
+        body.externalDetails = {
+          methodType: methodId,
+          accountName: payload.accountName || payload.accountHolder || payload.name || '',
+          phoneNumber: payload.phone || payload.walletNumber || payload.accountNumber || '',
+          accountNumber: payload.accountNumber || payload.phone || '',
+          notes: payload.notes || '',
+        };
+      }
+      const res = await http.post('/me/referral-payouts', body);
+      const data = unwrap(res);
+      return normalizeReferralPayout(data?.payout || data);
+    },
+
+    adminAgents: async ({ page = 1, limit = 100, search = '' } = {}) => {
+      const res = await http.get('/admin/referrals/agents', { params: { page, limit, search } });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.agents || data?.data || []);
+      return {
+        agents: items.map(normalizeAdminReferralAgent),
+        pagination: res.data?.pagination || data?.pagination || null,
+        defaultCommissionPercent: normalizeReferralNumber(res.data?.defaultCommissionPercent ?? data?.defaultCommissionPercent, 1),
+        settingKey: res.data?.settingKey || data?.settingKey || 'referralDefaultCommissionPercent',
+      };
+    },
+
+    updateAgentCommission: async (userId, percent) => {
+      const res = await http.patch(`/admin/referrals/agents/${userId}/commission`, { percent });
+      return unwrap(res);
+    },
+
+    getDefaultCommissionRate: async () => {
+      try {
+        const res = await http.get('/admin/settings/referralDefaultCommissionPercent');
+        const data = unwrap(res);
+        return normalizeReferralNumber(data?.setting?.value ?? data?.value, 1);
+      } catch {
+        return 1;
+      }
+    },
+
+    updateDefaultCommissionRate: async (percent) => {
+      const normalized = Math.min(50, Math.max(0, normalizeReferralNumber(percent, 1)));
+      const res = await http.patch('/admin/settings/referralDefaultCommissionPercent', { value: String(normalized) });
+      const data = unwrap(res);
+      return normalizeReferralNumber(data?.setting?.value ?? data?.value, normalized);
+    },
+
+    adminSubAgentRequests: async ({ page = 1, limit = 100, status, search = '' } = {}) => {
+      const params = { page, limit, search };
+      if (status) params.status = status;
+      const res = await http.get('/admin/sub-agent-requests', { params });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.requests || data?.data || []);
+      return {
+        requests: items.map(normalizeSubAgentRequest),
+        pagination: res.data?.pagination || data?.pagination || null,
+      };
+    },
+
+    approveSubAgentRequest: async (requestId, { groupId }) => {
+      const res = await http.patch(`/admin/sub-agent-requests/${requestId}/approve`, { groupId });
+      const data = unwrap(res);
+      return normalizeSubAgentRequest(data?.request || data);
+    },
+
+    rejectSubAgentRequest: async (requestId, { reason }) => {
+      const res = await http.patch(`/admin/sub-agent-requests/${requestId}/reject`, { reason });
+      const data = unwrap(res);
+      return normalizeSubAgentRequest(data?.request || data);
+    },
+
+    adminPayouts: async ({ page = 1, limit = 100, status, method, search = '' } = {}) => {
+      const params = { page, limit, search };
+      if (status) params.status = status;
+      if (method) params.method = method;
+      const res = await http.get('/admin/referral-payouts', { params });
+      const data = unwrap(res);
+      const items = Array.isArray(data) ? data : (data?.payouts || data?.data || []);
+      const detailedItems = await Promise.all(items.map(async (item) => {
+        const payoutId = item.id || item._id;
+        if (!payoutId) return item;
+        try {
+          const detailRes = await http.get(`/admin/referral-payouts/${payoutId}`);
+          const detailData = unwrap(detailRes);
+          return detailData?.payout || detailData || item;
+        } catch {
+          return item;
+        }
+      }));
+      return {
+        payouts: detailedItems.map((item) => normalizeReferralPayout(item, { includeFullExternal: true })),
+        pagination: res.data?.pagination || data?.pagination || null,
+      };
+    },
+
+    rejectPayout: async (payoutId, { reason }) => {
+      const res = await http.patch(`/admin/referral-payouts/${payoutId}/reject`, { reason });
+      const data = unwrap(res);
+      return normalizeReferralPayout(data?.payout || data, { includeFullExternal: true });
+    },
+
+    payWalletPayout: async (payoutId) => {
+      const res = await http.patch(`/admin/referral-payouts/${payoutId}/pay-wallet`);
+      const data = unwrap(res);
+      return normalizeReferralPayout(data?.payout || data, { includeFullExternal: true });
+    },
+
+    markManualPayoutPaid: async (payoutId, { receiptFile, reference = '' } = {}) => {
+      const formData = new FormData();
+      if (reference) formData.append('externalTransactionReference', reference);
+      if (receiptFile) formData.append('receiptImage', receiptFile);
+      const res = await http.patch(`/admin/referral-payouts/${payoutId}/mark-paid`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const data = unwrap(res);
+      return normalizeReferralPayout(data?.payout || data, { includeFullExternal: true });
+    },
+
+    adminPayoutMethods: async () => {
+      try {
+        const res = await http.get('/admin/settings/referralPayoutMethods');
+        const data = unwrap(res);
+        const methods = data?.setting?.value || data?.value || [];
+        return (Array.isArray(methods) ? methods : []).map(normalizeReferralPayoutMethod);
+      } catch {
+        return [];
+      }
+    },
+
+    updateAdminPayoutMethods: async (methods = []) => {
+      const normalized = methods.map(normalizeReferralPayoutMethod);
+      const res = await http.patch('/admin/settings/referralPayoutMethods', { value: normalized });
+      const data = unwrap(res);
+      const fresh = data?.setting?.value || data?.value || normalized;
+      return (Array.isArray(fresh) ? fresh : normalized).map(normalizeReferralPayoutMethod);
+    },
+  },
+
   maintenance: {
     getStatus: async () => unwrap(await http.get('/maintenance/status', { headers: { 'Cache-Control': 'no-cache' } })),
     setEnabled: async (enabled) => unwrap(await http.patch('/maintenance/status', { enabled })),
