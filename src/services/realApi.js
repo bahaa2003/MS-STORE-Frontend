@@ -2722,6 +2722,14 @@ const realApi = {
     },
   },
 
+  // ── Product recovery (admin: search suppliers + publish) ─────────────────
+  productRecovery: {
+    providers: async () => unwrap(await http.get('/admin/product-recovery/providers')),
+    search: async (params) => unwrap(await http.get('/admin/product-recovery/search', { params, timeout: 120000 })),
+    publish: async (products) => unwrap(await http.post('/admin/product-recovery/publish', { products }, { timeout: 120000 })),
+    uploadImage: async (file) => uploadImage('products', file),
+  },
+
   // ── Maintenance mode (public status, admin-only toggle) ──────────────────
   maintenance: {
     getStatus: async () => unwrap(await http.get('/maintenance/status', { headers: { 'Cache-Control': 'no-cache' } })),
