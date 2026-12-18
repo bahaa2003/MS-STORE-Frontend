@@ -1105,19 +1105,6 @@ const AdminUsers = () => {
                 <p className="mt-0.5 text-xs font-semibold text-[var(--color-text)]">{selectedUser?.verified ? 'مفعل' : 'بانتظار التأكيد'}</p>
               </div>
             </div>
-            {canManageUsers && canManageWallet && apiClient.users.listFinancialEvidenceReviews && (
-              <section className="mt-3 space-y-2 rounded border p-3 text-xs" aria-label="مراجعة الأدلة المالية">
-                <p>تتطلب تسوية الاسترداد أدلة تحويل موثقة؛ تبقى الحالات غير المثبتة قيد المراجعة.</p>
-                <Input aria-label="مرجع الأدلة" value={evidenceReference} onChange={event => setEvidenceReference(event.target.value)} placeholder="مرجع القضية المحمية" />
-                <Input aria-label="معرف الطلب الاختياري" value={evidenceOrderId} onChange={event => setEvidenceOrderId(event.target.value)} placeholder="معرف طلب تاريخي للمراجعة فقط" />
-                <div className="flex gap-2"><Button onClick={openEvidenceReview}>فتح مراجعة</Button><Button variant="outline" onClick={refreshEvidenceReviews}>تحميل المراجعات</Button></div>
-                {evidenceReviews.map(review => <div key={review._id} className="border-t pt-2">
-                  <p>{review.evidenceReference} — {review.status}</p>
-                  {review.status === 'OPEN' && <div className="flex gap-2"><Button onClick={() => decideEvidenceReview(review._id, 'APPROVED')}>{review.orderId ? 'تسوية استرداد مثبت' : 'اعتماد مرساة مستقبلية'}</Button><Button variant="outline" onClick={() => decideEvidenceReview(review._id, 'REJECTED')}>رفض</Button></div>}
-                  {['APPROVED', 'REJECTED'].includes(review.status) && <Button variant="outline" onClick={() => decideEvidenceReview(review._id, 'CLOSED')}>إغلاق</Button>}
-                </div>)}
-              </section>
-            )}
           </div>
 
           {canConfirmAccounts && filter !== 'deleted' && (isPendingAccountStatus(selectedUser?.status) || isApprovedAccountStatus(selectedUser?.status) || isRejectedAccountStatus(selectedUser?.status)) && (
