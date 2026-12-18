@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { normalizeTheme, readTheme, saveTheme, THEME_STORAGE_KEY } from '../utils/theme';
+import apiClient from '../services/client';
+import { applyPublishedPlatformTheme } from '../theme/platformTheme';
+
+const isLiveApi = (import.meta.env.VITE_DATA_PROVIDER || 'real').toLowerCase() === 'real';
 
 const ThemeContext = createContext();
 
@@ -11,6 +15,31 @@ export const ThemeProvider = ({ children }) => {
   });
 
   const isDark = theme === 'dark';
+  const [publishedPlatformTheme, setPublishedPlatformTheme] = useState(null);
+
+  useEffect(() => {
+    if (!isLiveApi) return undefined;
+    let active = true;
+    const load = async () => {
+      try {
+        const response = await apiClient.platformTheme.getPublished();
+        if (active) setPublishedPlatformTheme(response?.published || null);
+      } catch {
+        if (active) setPublishedPlatformTheme(null);
+      }
+    };
+    const refresh = (event) => {
+      if (event && Object.hasOwn(event, 'detail') && event.detail) setPublishedPlatformTheme(event.detail);
+      void load();
+    };
+    void load();
+    window.addEventListener('platform-theme-published', refresh);
+    return () => { active = false; window.removeEventListener('platform-theme-published', refresh); };
+  }, []);
+
+  useEffect(() => {
+    applyPublishedPlatformTheme(publishedPlatformTheme, theme);
+  }, [publishedPlatformTheme, theme]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -33,9 +62,10 @@ export const ThemeProvider = ({ children }) => {
       theme,
       isDark,
       toggleTheme,
-      setTheme
+      setTheme,
+      publishedPlatformTheme
     }),
-    [theme, isDark]
+    [theme, isDark, publishedPlatformTheme]
   );
 
   return (

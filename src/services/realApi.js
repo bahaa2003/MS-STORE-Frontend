@@ -3126,6 +3126,26 @@ const realApi = {
     },
   },
 
+  platformTheme: {
+    getPublished: async () => unwrap(await http.get('/theme/published')),
+    getSettings: async () => unwrap(await http.get('/admin/theme/settings')),
+    getPresets: async () => unwrap(await http.get('/admin/theme/presets')),
+    validate: async (configuration) => unwrap(await http.post('/admin/theme/preview/validate', configuration)),
+    saveDraft: async (configuration) => unwrap(await http.post('/admin/theme/draft', configuration)),
+    resetDraft: async () => unwrap(await http.post('/admin/theme/draft/reset')),
+    resetDefault: async () => unwrap(await http.post('/admin/theme/reset-default')),
+    publish: async (configuration) => unwrap(await http.post('/admin/theme/publish', configuration)),
+    restore: async (version) => unwrap(await http.post('/admin/theme/restore', { version })),
+    restoreToDraft: async (version) => unwrap(await http.post('/admin/theme/restore-draft', { version })),
+    getHistory: async (page = 1) => unwrap(await http.get('/admin/theme/history', { params: { page } })),
+    getSubscription: async () => unwrap(await http.get('/admin/theme/subscription')),
+    uploadMedia: async (file) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      return unwrap(await http.post('/admin/theme/media/upload', formData));
+    },
+  },
+
   maintenance: {
     getStatus: async () => unwrap(await http.get('/maintenance/status', { headers: { 'Cache-Control': 'no-cache' } })),
     setEnabled: async (enabled) => unwrap(await http.patch('/maintenance/status', { enabled })),

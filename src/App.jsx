@@ -47,6 +47,8 @@ const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminGroups = lazy(() => import('./pages/admin/AdminGroups'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
 const ProductRecovery = lazy(() => import('./pages/admin/ProductRecovery'));
+const PlatformThemeEditor = lazy(() => import('./pages/admin/PlatformThemeEditor'));
+const PlatformThemeSubscriptions = lazy(() => import('./pages/admin/PlatformThemeSubscriptions'));
 const Referral = lazy(() => import('./pages/Referral'));
 const AdminReferrals = lazy(() => import('./pages/admin/AdminReferrals'));
 const Favorites = lazy(() => import('./pages/Favorites'));
@@ -221,6 +223,22 @@ const AnimatedAppRoutes = () => {
               element={(
                 <ProtectedRoute roles={['customer']}>
                   {renderSuspended(<TargetOrders />)}
+                </ProtectedRoute>
+              )}
+            />
+            <Route
+              path="/admin/themes"
+              element={(
+                <ProtectedRoute roles={['admin']}>
+                  {renderSuspended(<PlatformThemeEditor />)}
+                </ProtectedRoute>
+              )}
+            />
+            <Route
+              path="/admin/theme/subscriptions"
+              element={(
+                <ProtectedRoute roles={['admin']}>
+                  {renderSuspended(<PlatformThemeSubscriptions />)}
                 </ProtectedRoute>
               )}
             />

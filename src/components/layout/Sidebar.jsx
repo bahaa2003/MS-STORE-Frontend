@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  Palette,
   Gift,
   Share2,
   Building2,
@@ -178,6 +179,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
     { icon: Users, label: t('sidebar.groupsManager'), path: '/admin/groups', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_GROUPS },
     { icon: Package, label: t('sidebar.productsManager'), path: '/admin/products', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_PRODUCTS },
     { icon: Share2, label: dir === 'rtl' ? 'أرباح كود الإحالة' : 'Referral Earnings', path: '/admin/referrals', roles: ['admin'] },
+    { icon: Palette, label: dir === 'rtl' ? 'مظهر المنصة' : 'Platform theme', path: '/admin/themes', roles: ['admin'] },
     { icon: PackageSearch, label: dir === 'rtl' ? 'استرداد المنتجات' : 'Product recovery', path: '/admin/product-recovery', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_PRODUCTS },
     {
       icon: ShoppingBag,
@@ -323,7 +325,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
         )}
       >
         <div className={cn(
-          'app-shell-sidebar-panel relative flex h-full flex-col overflow-hidden rounded-[22px] border border-[color:rgb(var(--color-border-rgb)/0.72)] bg-[linear-gradient(165deg,rgb(var(--color-card-rgb)/0.94),rgb(var(--color-surface-rgb)/0.82)_48%,rgb(var(--color-elevated-rgb)/0.68))] shadow-[0_30px_86px_-50px_rgb(0_0_0/0.72)] backdrop-blur-[26px]',
+          'app-shell-sidebar-panel ka-sidebar-panel relative flex h-full flex-col overflow-hidden rounded-[22px] border border-[color:rgb(var(--color-border-rgb)/0.72)] bg-[linear-gradient(165deg,rgb(var(--color-card-rgb)/0.94),rgb(var(--color-surface-rgb)/0.82)_48%,rgb(var(--color-elevated-rgb)/0.68))] shadow-[0_30px_86px_-50px_rgb(0_0_0/0.72)] backdrop-blur-[26px]',
           isAdmin && 'border-[color:rgb(var(--color-primary-rgb)/0.22)] bg-[linear-gradient(180deg,rgb(255_255_255/0.86),rgb(245_241_231/0.72))] shadow-[0_34px_90px_-58px_rgb(80_64_24/0.36)] dark:bg-[linear-gradient(180deg,rgb(26_26_26/0.84),rgb(10_10_10/0.72))] dark:shadow-[0_34px_90px_-54px_rgb(0_0_0/0.94)]'
         )}>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(circle_at_top_right,rgb(var(--color-primary-rgb)/0.16),transparent_68%)]" />
