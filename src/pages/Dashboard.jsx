@@ -9,6 +9,7 @@ import HeroSlider from '../components/home/HeroSlider';
 import CategoryCard from '../components/home/CategoryCard';
 import ProductSearchBar from '../components/products/ProductSearchBar';
 import StoreFooter from '../components/home/StoreFooter';
+import BestSellingSection from '../components/home/BestSellingSection';
 import { heroSlideImages } from '../assets/optimized';
 import {
   createStorefrontCategories,
@@ -64,6 +65,49 @@ const Dashboard = () => {
     }),
     [storefrontCategories]
   );
+
+  // Curated homepage picks: the first products of the first two main categories (same rule as KM).
+  const categoryChildrenByParent = useMemo(() => (
+    storefrontCategories.reduce((map, category) => {
+      const parentId = String(category?.parentCategory || '').trim();
+      if (!parentId) return map;
+      if (!map.has(parentId)) map.set(parentId, []);
+      map.get(parentId).push(category.id);
+      return map;
+    }, new Map())
+  ), [storefrontCategories]);
+
+  const collectCategoryIds = useCallback((categoryId) => {
+    const seen = new Set();
+    const stack = [String(categoryId || '').trim()].filter(Boolean);
+    while (stack.length) {
+      const currentId = stack.pop();
+      if (!currentId || seen.has(currentId)) continue;
+      seen.add(currentId);
+      (categoryChildrenByParent.get(currentId) || []).forEach((childId) => { if (!seen.has(childId)) stack.push(childId); });
+    }
+    return seen;
+  }, [categoryChildrenByParent]);
+
+  const bestSellingProducts = useMemo(() => {
+    const pickedIds = new Set();
+    const pickFromCategory = (category, limit) => {
+      if (!category) return [];
+      const categoryIds = collectCategoryIds(category.id);
+      const selected = [];
+      for (const product of storefrontProducts) {
+        if (selected.length >= limit) break;
+        if (!categoryIds.has(String(product?.category || '').trim()) || pickedIds.has(product.id)) continue;
+        pickedIds.add(product.id);
+        selected.push(product);
+      }
+      return selected;
+    };
+    return [
+      ...pickFromCategory(visibleHomepageCategories[0], 4),
+      ...pickFromCategory(visibleHomepageCategories[1], 4),
+    ];
+  }, [collectCategoryIds, storefrontProducts, visibleHomepageCategories]);
 
   const handleCategorySelect = useCallback((categoryId) => {
     navigate(categoryId === 'all' ? '/products' : `/products?category=${encodeURIComponent(categoryId)}`);
@@ -133,6 +177,20 @@ const Dashboard = () => {
           </Link>
         </div>
       </section>
+
+      {bestSellingProducts.length ? (
+        <BestSellingSection
+          id="best-selling-title"
+          title={language === 'ar' ? 'الأكثر مبيعًا' : 'Best sellers'}
+          viewAllLabel={language === 'ar' ? 'عرض الكل' : 'View all'}
+          products={bestSellingProducts}
+          categories={storefrontCategories}
+          language={language}
+          onViewAll={() => navigate('/products')}
+          onProductSelect={handleProductSelect}
+          disableUnavailable
+        />
+      ) : null}
 
       <StoreFooter variant="home" description={language === 'ar' ? 'تجربة شحن راقية للألعاب والخدمات الصوتية.' : 'A refined recharge storefront.'} chips={[]} copyright={language === 'ar' ? (
         <>
