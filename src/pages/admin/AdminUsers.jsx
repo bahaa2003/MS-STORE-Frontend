@@ -20,6 +20,7 @@ import apiClient from '../../services/client';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import BulkUserActions from './BulkUserActions';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/account/ConfirmDialog';
@@ -126,6 +127,9 @@ const describeCurrencyChangeError = (error) => CURRENCY_CHANGE_ERRORS[error?.cod
 const AdminUsers = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [bulkUsers, setBulkUsers] = useState([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const toggleBulkUser = (entry) => setBulkUsers((items) => (items.some((item) => item.id === entry.id) ? items.filter((item) => item.id !== entry.id) : [...items, entry]));
   const statusFromQuery = searchParams.get('status');
   const initialFilter = FILTER_OPTIONS.includes(statusFromQuery) ? statusFromQuery : 'all';
 
@@ -781,6 +785,18 @@ const AdminUsers = () => {
       </div>
       </section>
 
+      {filter !== 'deleted' && (canManageUsers || canConfirmAccounts) ? (
+        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-[color:rgb(var(--color-border-rgb)/0.9)] bg-[color:rgb(var(--color-card-rgb)/0.9)] p-3">
+          <span className="text-sm font-bold text-[var(--color-text)]">المحدد: {bulkUsers.length} مستخدم</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setBulkUsers((items) => [...items, ...filteredUsers.filter((user) => !items.some((item) => item.id === user.id))])}>تحديد الصفحة الحالية</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => { setBulkUsers([]); setBulkOpen(false); }}>إلغاء التحديد</Button>
+          <Button type="button" size="sm" disabled={!bulkUsers.length} onClick={() => setBulkOpen(true)}>تفاصيل الإجراءات</Button>
+        </section>
+      ) : null}
+      {bulkOpen && bulkUsers.length > 0 ? (
+        <BulkUserActions users={bulkUsers} onClose={() => setBulkOpen(false)} onRefresh={() => loadUsers({ force: true })} canManageUsers={canManageUsers} canConfirmAccounts={canConfirmAccounts} />
+      ) : null}
+
       <div className="space-y-2 md:hidden">
         {filteredUsers.map((entry) => {
           const walletPreview = resolveWalletForEntry(entry);
@@ -789,6 +805,7 @@ const AdminUsers = () => {
           return (
           <Card key={entry.id} variant="elevated" className="overflow-hidden border-[color:rgb(var(--color-primary-rgb)/0.16)] bg-[linear-gradient(145deg,rgb(var(--color-card-rgb)/0.94),rgb(var(--color-surface-rgb)/0.66))] p-2.5 shadow-[0_18px_42px_-36px_rgb(var(--color-primary-rgb)/0.28)]">
             <div className="flex items-start gap-2.5">
+              {filter !== 'deleted' && (canManageUsers || canConfirmAccounts) && <input aria-label={`تحديد ${entry.name || entry.email}`} type="checkbox" checked={bulkUsers.some((user) => user.id === entry.id)} onChange={() => toggleBulkUser(entry)} className="mt-2 h-4 w-4" />}
               <img loading="lazy" decoding="async"
                 src={entry.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(entry.name || 'User')}&background=random`}
                 alt={entry.name}
@@ -877,6 +894,7 @@ const AdminUsers = () => {
               <TableRow key={entry.id} className="overflow-hidden rounded-xl border border-[color:rgb(var(--color-primary-rgb)/0.11)] bg-[color:rgb(var(--color-card-rgb)/0.7)] shadow-[0_12px_30px_-28px_rgb(0_0_0/0.76)] transition-all hover:-translate-y-0.5 hover:bg-[color:rgb(var(--color-card-rgb)/0.9)] hover:shadow-[0_18px_42px_-34px_rgb(var(--color-primary-rgb)/0.24)]">
                 <TableCell className={`${compactTableCellClassName} rounded-s-xl py-2`}>
                   <div className="flex items-center gap-2.5">
+                    {filter !== 'deleted' && (canManageUsers || canConfirmAccounts) && <input aria-label={`تحديد ${entry.name || entry.email}`} type="checkbox" checked={bulkUsers.some((user) => user.id === entry.id)} onChange={() => toggleBulkUser(entry)} className="h-4 w-4" />}
                     <img loading="lazy" decoding="async"
                       src={entry.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(entry.name || 'User')}&background=random`}
                       alt={entry.name}
