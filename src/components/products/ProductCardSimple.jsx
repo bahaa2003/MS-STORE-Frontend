@@ -1,5 +1,8 @@
 import React from 'react';
+import { Heart } from 'lucide-react';
 import { cn } from '../ui/Button';
+import useAuthStore from '../../store/useAuthStore';
+import useFavoritesStore, { favoriteUserKey } from '../../store/useFavoritesStore';
 import { getResponsiveSrcSet } from '../../utils/responsiveImage';
 
 const ProductCardSimple = React.memo(({
@@ -10,18 +13,27 @@ const ProductCardSimple = React.memo(({
   buyLabel = 'Buy now',
   unavailableLabel = 'غير متاح',
 }) => {
+  const user = useAuthStore((state) => state.user);
+  const userKey = favoriteUserKey(user);
+  const isFavorite = useFavoritesStore((state) => (state.favoritesByUser[userKey] || []).includes(String(product.id)));
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
   const isUnavailable = product.storefrontStatus?.isPurchasable === false;
   const imageSrc = String(product.image || '').trim();
   const displayName = product.displayName || product.name || 'Product';
 
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(product)}
-      className="group relative isolate flex h-full w-full origin-center select-none flex-col rounded-[1.4rem] text-start transition-all duration-200 ease-out"
-      aria-label={displayName}
-    >
-      <div className="relative overflow-hidden rounded-[1.2rem]">
+    <div className="group relative isolate flex h-full w-full origin-center select-none flex-col rounded-[1.4rem] text-start transition-all duration-200 ease-out">
+      <button type="button" onClick={() => onOpen(product)} className="absolute inset-0 z-20 rounded-[1.4rem]" aria-label={displayName} />
+      <button
+        type="button"
+        onClick={() => toggleFavorite(userKey, product.id)}
+        className={cn('absolute end-2 top-2 z-30 grid h-8 w-8 place-items-center rounded-full border border-[color:rgb(var(--color-border-rgb)/0.75)] bg-[var(--color-card)] shadow-sm transition-colors hover:text-rose-500', isFavorite ? 'text-rose-500' : 'text-[var(--color-text-secondary)]')}
+        aria-label={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+        aria-pressed={isFavorite}
+      >
+        <Heart className="h-4 w-4" fill={isFavorite ? 'currentColor' : 'none'} />
+      </button>
+      <div className="pointer-events-none relative overflow-hidden rounded-[1.2rem]">
         {imageSrc ? (
           <img
             src={imageSrc}
@@ -56,10 +68,10 @@ const ProductCardSimple = React.memo(({
         )}
       </div>
 
-      <h3 className="mt-2 w-full line-clamp-2 text-center text-sm font-semibold leading-5 text-[var(--color-text)] transition-colors duration-200 group-hover:text-[var(--color-primary)]">
+      <h3 className="pointer-events-none mt-2 w-full line-clamp-2 text-center text-sm font-semibold leading-5 text-[var(--color-text)] transition-colors duration-200 group-hover:text-[var(--color-primary)]">
         {displayName}
       </h3>
-    </button>
+    </div>
   );
 });
 

@@ -14,6 +14,7 @@ import {
   MessageCircle,
   MonitorCog,
   Package,
+  Heart,
   PackageSearch,
   Scale,
   Settings,
@@ -30,6 +31,7 @@ import ConfirmDialog from '../account/ConfirmDialog';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import useAuthStore from '../../store/useAuthStore';
+import useFavoritesStore, { favoriteUserKey } from '../../store/useFavoritesStore';
 import { cn } from '../ui/Button';
 import { useLanguage } from '../../context/LanguageContext';
 import LanguageSwitcher from '../ui/LanguageSwitcher';
@@ -78,6 +80,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const { dir } = useLanguage();
+  const favoriteCount = useFavoritesStore((state) => (state.favoritesByUser[favoriteUserKey(user)] || []).length);
   const { t } = useTranslation();
 
   const isExpanded = isOpen || isMobile || isPreviewExpanded;
@@ -164,6 +167,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
       path: '/orders',
       roles: ['customer']
     },
+    { icon: Heart, label: dir === 'rtl' ? 'المفضلة' : 'Favorites', path: '/favorites', roles: ['customer'], badge: favoriteCount },
     { icon: Target, label: 'بيع التارجت', path: '/buy-target', roles: ['customer'] },
     { icon: Users, label: t('sidebar.users'), path: '/admin/users', roles: ADMIN_NAV_ROLES, permission: PERMISSIONS.ADMIN_USERS },
     { icon: UserCog, label: t('sidebar.supervisors'), path: '/admin/supervisors', roles: ['admin'] },
@@ -398,6 +402,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
                       <item.icon className="h-4 w-4" />
                     </span>
                     {isExpanded && <span className="truncate text-xs font-semibold">{item.label}</span>}
+                    {isExpanded && item.badge > 0 ? <span className="ms-auto rounded-full bg-rose-500/15 px-1.5 text-[10px] font-bold text-rose-500">{item.badge}</span> : null}
                   </button>
                       ) : (
                   <NavLink
@@ -427,6 +432,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
                           <item.icon className="h-4 w-4" />
                         </span>
                         {isExpanded && <span className="truncate text-xs font-semibold">{item.label}</span>}
+                    {isExpanded && item.badge > 0 ? <span className="ms-auto rounded-full bg-rose-500/15 px-1.5 text-[10px] font-bold text-rose-500">{item.badge}</span> : null}
                         {isExpanded && isActive && (
                           <span className={cn('ms-auto h-1.5 w-1.5 rounded-full bg-[var(--color-primary)] shadow-[0_0_10px_rgb(var(--color-primary-rgb)/0.65)]', dir === 'rtl' && 'ms-0 me-auto')} />
                         )}

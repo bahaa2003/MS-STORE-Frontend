@@ -44,6 +44,7 @@ const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminGroups = lazy(() => import('./pages/admin/AdminGroups'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
 const ProductRecovery = lazy(() => import('./pages/admin/ProductRecovery'));
+const Favorites = lazy(() => import('./pages/Favorites'));
 const AdminUserProducts = lazy(() => import('./pages/admin/AdminUserProducts'));
 const AdminWallet = lazy(() => import('./pages/admin/AdminWallet'));
 const AdminCurrencies = lazy(() => import('./pages/admin/AdminCurrencies'));
@@ -150,6 +151,14 @@ const AnimatedAppRoutes = () => {
               element={(
                 <ProtectedRoute roles={['customer', 'admin', ...SUPERVISOR_ROLES]}>
                   {renderSuspended(<Dashboard />)}
+                </ProtectedRoute>
+              )}
+            />
+            <Route
+              path="/favorites"
+              element={(
+                <ProtectedRoute roles={['customer', 'admin']}>
+                  {renderSuspended(<Favorites />)}
                 </ProtectedRoute>
               )}
             />
