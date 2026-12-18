@@ -10,6 +10,7 @@ import CategoryCard from '../components/home/CategoryCard';
 import ProductSearchBar from '../components/products/ProductSearchBar';
 import StoreFooter from '../components/home/StoreFooter';
 import BestSellingSection from '../components/home/BestSellingSection';
+import WelcomeIntro from '../components/app/WelcomeIntro';
 import { heroSlideImages } from '../assets/optimized';
 import {
   createStorefrontCategories,
@@ -122,6 +123,7 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-5 pb-5 sm:space-y-6">
+      {String(user?.role || '').toUpperCase() === 'CUSTOMER' ? <WelcomeIntro key={user?.id || user?._id || user?.email} user={user} language={language} /> : null}
       <section className="group relative mx-auto w-full max-w-2xl overflow-hidden rounded-xl border border-[color:rgb(var(--color-primary-rgb)/0.22)] bg-[color:rgb(var(--color-card-rgb)/0.72)] px-2 py-1.5 shadow-[0_12px_28px_-26px_rgb(var(--color-primary-rgb)/0.68)] backdrop-blur-xl">
         <span className="pointer-events-none absolute -end-6 -top-8 h-16 w-16 rounded-full bg-[color:rgb(var(--color-primary-rgb)/0.09)] blur-xl" />
 
