@@ -33,9 +33,7 @@ import {
   createStorefrontProducts,
   getStorefrontLanguage,
 } from '../utils/storefront';
-import slideOneImage from '../assets/سلايد 1.jpg';
-import slideTwoImage from '../assets/سلايد 2.jpg';
-import slideThreeImage from '../assets/سلايد 3.jpg';
+import { heroSlideImages } from '../assets/optimized';
 
 const SERVICE_NOTICE_KEY = 'ms-store-public-service-notice-seen';
 const COMMUNITY_NOTICE_KEY = 'ms-store-public-community-notice-seen';
@@ -124,9 +122,9 @@ const PublicCatalog = () => {
 
   const heroSlides = useMemo(
     () => ([
-      { id: 'landing-slide-1', image: slideOneImage, title: '' },
-      { id: 'landing-slide-2', image: slideTwoImage, title: '', href: WHATSAPP_COMMUNITY_LINK },
-      { id: 'landing-slide-3', image: slideThreeImage, title: '' },
+      { id: 'landing-slide-1', ...heroSlideImages[0], title: '' },
+      { id: 'landing-slide-2', ...heroSlideImages[1], title: '', href: WHATSAPP_COMMUNITY_LINK },
+      { id: 'landing-slide-3', ...heroSlideImages[2], title: '' },
     ]),
     []
   );

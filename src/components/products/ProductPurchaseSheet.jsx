@@ -28,7 +28,7 @@ import {
   getCurrencyMeta,
   resolveProductUnitPrice,
 } from '../../utils/pricing';
-import coinsImage from '../../assets/ms-coins.webp';
+import { coinsImage } from '../../assets/optimized';
 import { normalizeMoneyAmount } from '../../utils/money';
 import { getProductStatus } from '../../utils/productStatus';
 import {
@@ -1265,7 +1265,7 @@ const ProductPurchaseSheet = ({ product, isOpen, onClose }) => {
                                   <div className="rounded-lg border border-[color:rgb(var(--color-success-rgb)/0.36)] bg-[color:rgb(var(--color-success-rgb)/0.11)] px-2.5 py-2 text-[11px] font-semibold text-[color:rgb(var(--color-success-rgb)/0.98)] sm:text-xs">
                                     <p>{language === 'en' ? 'User ID verified' : 'تم التحقق من معرّف المستخدم'}</p>
                                     <div className="mt-1 flex items-center gap-2 font-medium text-[var(--color-text-secondary)]" dir="ltr">
-                                      {safeUser.avatar ? <img src={safeUser.avatar} alt="" className="h-6 w-6 rounded-full object-cover" /> : null}
+                                      {safeUser.avatar ? <img loading="lazy" decoding="async" src={safeUser.avatar} alt="" className="h-6 w-6 rounded-full object-cover" /> : null}
                                       <span>{[safeUser.nickName, safeUser.userId || coinRechargeVerification.targetUid].filter(Boolean).join(' · ')}</span>
                                     </div>
                                   </div>

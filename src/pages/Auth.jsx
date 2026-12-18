@@ -32,8 +32,7 @@ import { COUNTRY_CATALOG } from '../data/countryCatalog';
 import { getDefaultRouteForRole } from '../utils/authRoles';
 import { consumeReauthReturn } from '../utils/reauthReturn';
 import { getAccountAccessRoute, normalizeAccountStatus } from '../utils/accountStatus';
-import brandIconImage from '../assets/ms-removebg-preview.png';
-import coinsImage from '../assets/ms-coins.webp';
+import { logoImage as brandIconImage, coinsImage } from '../assets/optimized';
 import styles from './Auth.module.css';
 
 const GoogleMark = () => (
@@ -915,7 +914,7 @@ const countryOptions = useMemo(() => {
           <div className={styles.goldLines} />
           <div className={styles.visualContent}>
             <div className={styles.visualLogo}>
-              <img src={brandIconImage} alt="" />
+              <img decoding="async" src={brandIconImage} alt="" />
             </div>
             <img
               src={coinsImage}

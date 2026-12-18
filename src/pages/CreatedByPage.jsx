@@ -17,10 +17,10 @@ import { cn } from '../components/ui/Button';
 import PublicSidebar from '../components/layout/PublicSidebar';
 import PublicHeader from '../components/layout/PublicHeader';
 import PublicLoginButton from '../components/ui/PublicLoginButton';
-import digitechLogo from '../assets/digitech.png';
-import ahmedImage from '../assets/WhatsApp Image 2026-03-26 at 7.18.08 AM.jpeg';
-import kareemImage from '../assets/WhatsApp Image 2026-03-26 at 7.18.08 AM (1).jpeg';
-import bahaaImage from '../assets/WhatsApp Image 2026-03-26 at 7.18.08 AM (2).jpeg';
+import { digitechImage as digitechLogo, teamImages } from '../assets/optimized';
+const ahmedImage = teamImages.ahmed;
+const kareemImage = teamImages.kareem;
+const bahaaImage = teamImages.bahaa;
 
 const WHATSAPP_NUMBER = '01096451539';
 const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER.replace(/^0/, '20')}`;
@@ -157,7 +157,7 @@ const CreatedByPage = ({ embedded = false }) => {
                   <div className="pointer-events-none absolute -inset-2 rounded-[2rem] bg-[radial-gradient(circle,rgb(var(--color-primary-rgb)/0.2),transparent_66%)] blur-xl" />
                   <div className="relative h-48 w-full overflow-hidden rounded-[1.5rem] border border-[color:rgb(var(--color-primary-rgb)/0.25)] bg-[linear-gradient(145deg,rgb(var(--color-card-rgb)/0.96),rgb(var(--color-primary-rgb)/0.1))] shadow-[0_24px_56px_-36px_rgb(var(--color-primary-rgb)/0.5)]">
                     <div className="digitech-logo-float relative z-10 flex h-full w-full items-center justify-center">
-                      <img
+                      <img decoding="async"
                         src={digitechLogo}
                         alt="DigiTech Solutions"
                         className="h-[82%] w-[82%] object-contain drop-shadow-[0_18px_30px_rgb(var(--color-primary-rgb)/0.26)]"
@@ -221,7 +221,7 @@ const CreatedByPage = ({ embedded = false }) => {
                 key={member.name}
                 className="flex items-center gap-3 rounded-[1rem] border border-[color:rgb(var(--color-border-rgb)/0.68)] bg-[color:rgb(var(--color-card-rgb)/0.84)] p-3 text-right shadow-[var(--shadow-subtle)] transition hover:border-[color:rgb(var(--color-primary-rgb)/0.32)]"
               >
-                <img
+                <img decoding="async"
                   src={member.image}
                   alt={member.name}
                   className="h-16 w-16 shrink-0 rounded-[0.9rem] border border-[color:rgb(var(--color-primary-rgb)/0.25)] object-cover shadow-[0_14px_28px_-22px_rgb(0_0_0/0.52)]"

@@ -31,8 +31,11 @@ const AdminBottomNav = () => {
 
   if (!shouldShow) return null;
 
+  // z-40 on purpose: the nav must stay BELOW dialogs (Modal z-50, ConfirmDialog z-[260]) so it can never cover
+  // their Save / Delete / Confirm buttons. Sticky or floating controls are lifted above it via index.css.
+
   return (
-    <nav className={`mobile-bottom-nav mobile-auto-hide-bar fixed inset-x-0 bottom-0 z-[65] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] md:hidden ${isHidden ? 'is-hidden' : 'is-visible'} ${isScrolled ? 'is-scrolled' : 'is-at-top'}`} aria-label={isArabic ? 'تنقل الإدارة' : 'Admin navigation'} dir={dir}>
+    <nav className={`mobile-bottom-nav mobile-auto-hide-bar fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] md:hidden ${isHidden ? 'is-hidden' : 'is-visible'} ${isScrolled ? 'is-scrolled' : 'is-at-top'}`} aria-label={isArabic ? 'تنقل الإدارة' : 'Admin navigation'} dir={dir}>
       <div className="mobile-bottom-nav__panel relative mx-auto grid h-[4.15rem] max-w-md grid-cols-5 items-stretch overflow-visible rounded-[1.65rem] border px-1.5 pb-1 pt-0.5">
         <span className="mobile-bottom-nav__surface pointer-events-none absolute inset-0 overflow-hidden rounded-[1.65rem]" aria-hidden="true"><span className="absolute inset-1 rounded-[1.35rem] border border-white/10" /><span className="absolute inset-x-9 top-0 h-px bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.72),transparent)]" /><span className="absolute -left-10 -top-12 h-24 w-40 rotate-[-18deg] rounded-full bg-white/10 blur-2xl" /><span className="absolute -bottom-12 right-4 h-20 w-36 rotate-[-18deg] rounded-full bg-black/15 blur-2xl" /></span>
         {items.map((item) => {

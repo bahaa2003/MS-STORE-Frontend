@@ -1,7 +1,4 @@
-import buyCardsImage from '../assets/buyCards.webp';
-import chatAppsImage from '../assets/chatApps.webp';
-import gamesChargingImage from '../assets/gamesCharging.webp';
-import brandIconImage from '../assets/ms-removebg-preview.png';
+import { categoryImages, logoImage as brandIconImage } from '../assets/optimized';
 import { calculateProductPrice } from './pricing';
 import { formatNumber } from './intl';
 import { getMoneyFormatOptions, toFiniteMoneyNumber } from './money';
@@ -16,21 +13,21 @@ const CATEGORY_DISPLAY_CONFIG = {
     subtitleEn: '',
   },
   apps: {
-    image: chatAppsImage,
+    ...categoryImages.apps,
     titleAr: 'تطبيقات مميزة',
     titleEn: 'Premium Apps',
     subtitleAr: 'اشتراكات وخدمات رقمية',
     subtitleEn: 'Subscriptions and services',
   },
   games: {
-    image: gamesChargingImage,
+    ...categoryImages.games,
     titleAr: 'شحن الألعاب',
     titleEn: 'Game Topups',
     subtitleAr: '',
     subtitleEn: '',
   },
   cards: {
-    image: buyCardsImage,
+    ...categoryImages.cards,
     titleAr: 'بطاقات رقمية',
     titleEn: 'Digital Cards',
     subtitleAr: 'بطاقات هدايا ومدفوعات',
@@ -231,6 +228,7 @@ export const createStorefrontCategories = (categories, products, language = 'ar'
       return {
         id: String(category?.id || '').trim(),
         image: getCategoryDisplayImage(category),
+        imageSrcSet: category?.image ? undefined : getCategoryDisplayConfig(category).imageSrcSet,
         title: getCategoryDisplayTitle(category, language),
         subtitle: getCategoryDisplaySubtitle(category, language),
         count: countsByCategory.get(String(category?.id || '').trim()) || 0,

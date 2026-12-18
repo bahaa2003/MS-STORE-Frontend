@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '../ui/Button';
+import { getResponsiveSrcSet } from '../../utils/responsiveImage';
 
 const ProductCardSimple = React.memo(({
   product,
@@ -24,6 +25,8 @@ const ProductCardSimple = React.memo(({
         {imageSrc ? (
           <img
             src={imageSrc}
+
+            srcSet={getResponsiveSrcSet(imageSrc)}
             alt={displayName}
             loading="lazy"
             decoding="async"

@@ -140,7 +140,7 @@ const TargetForm = ({ products = [], paymentMethods = [], onSubmit }) => {
                 >
                   <div className="relative h-28 overflow-hidden">
                     {app.image ? (
-                      <img src={resolveImageUrl(app.image)} alt={app.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                      <img loading="lazy" decoding="async" src={resolveImageUrl(app.image)} alt={app.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-black/30 text-[var(--color-primary)]">
                         <Target className="h-8 w-8" />

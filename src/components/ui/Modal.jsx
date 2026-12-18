@@ -60,7 +60,7 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = 'md', classNam
             className={cn('fixed inset-0 bg-black/70 backdrop-blur-sm', backdropZ)}
           />
           <div className={cn(
-            'pointer-events-none fixed inset-0 flex justify-center p-3 sm:p-4',
+            'pointer-events-none fixed inset-0 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4',
             isCentered ? 'items-center' : 'items-end sm:items-center',
             backdropZ
           )}>

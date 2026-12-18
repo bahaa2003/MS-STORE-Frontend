@@ -446,7 +446,7 @@ const Account = () => {
             <div className="flex flex-col items-center text-center sm:flex-row sm:items-end sm:text-start">
               <div className="relative -mt-12 shrink-0 sm:-mt-14">
                 <div className="rounded-full bg-[var(--color-card)] p-1.5 shadow-[0_16px_40px_-18px_rgb(0_0_0/0.7)]">
-                  <img
+                  <img decoding="async"
                     src={displayedAvatar}
                     alt={form.fullName || text.pageTitle}
                     className="h-24 w-24 rounded-full bg-[var(--color-surface)] object-cover sm:h-28 sm:w-28"

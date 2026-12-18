@@ -1,0 +1,30 @@
+# Cache policy for static hosts that read a _headers file (Cloudflare Pages, Netlify).
+# On the nginx VPS use deploy/nginx-ms-store.example.conf, which encodes the same policy.
+#
+# Only STATIC, non-personal build output is cached publicly. This file never applies to
+# /api/* or /uploads/*: those are served by the backend, which sets its own headers
+# (private / no-store for anything user-specific).
+
+# Fingerprinted build output: the file name changes whenever the content changes.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The HTML shell must always be revalidated so users pick up new fingerprints immediately.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# Unversioned static files.
+/favicon.ico
+  Cache-Control: public, max-age=86400
+/favicon-*.png
+  Cache-Control: public, max-age=86400
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+/android-chrome-*.png
+  Cache-Control: public, max-age=86400
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

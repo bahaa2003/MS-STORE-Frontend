@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test src/utils/*.test.js",
     "generate:favicons": "node scripts/generate-favicons.mjs",
+    "optimize:images": "node scripts/optimize-images.mjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },
@@ -16,6 +17,8 @@
     "@capacitor/android": "^8.4.2",
     "@capacitor/cli": "^8.4.2",
     "@capacitor/core": "^8.4.2",
+    "@fontsource-variable/cairo": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "axios": "^1.21.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.35.0",

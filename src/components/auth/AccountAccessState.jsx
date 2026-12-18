@@ -167,7 +167,7 @@ const AccountAccessState = ({ variant = 'pending' }) => {
             {activeUser && (
               <div className="rounded-[1.5rem] border border-[color:rgb(var(--color-border-rgb)/0.84)] bg-[color:rgb(var(--color-card-rgb)/0.72)] p-4 text-start">
                 <div className="flex items-center gap-3">
-                  <img
+                  <img decoding="async"
                     src={activeUser?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeUser?.name || activeUser?.email || 'User')}&background=random`}
                     alt={activeUser?.name || 'User'}
                     className="h-12 w-12 rounded-full border border-[color:rgb(var(--color-border-rgb)/0.84)] object-cover"

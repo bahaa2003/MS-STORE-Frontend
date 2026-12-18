@@ -230,7 +230,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
     <div className="mt-2 overflow-hidden rounded-[16px] border border-[color:rgb(var(--color-primary-rgb)/0.24)] bg-[linear-gradient(145deg,rgb(var(--color-primary-rgb)/0.13),rgb(var(--color-card-rgb)/0.72))] p-2 shadow-[0_16px_34px_-28px_rgb(var(--color-primary-rgb)/0.55),inset_0_1px_0_rgb(255_255_255/0.14)]">
       <div className="flex items-center gap-2.5">
         <button type="button" onClick={handleOpenMyAccount} className="relative shrink-0" aria-label={dir === 'rtl' ? 'فتح حسابي' : 'Open my account'}>
-          <img
+          <img decoding="async"
             src={user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || user?.email || 'User')}&background=random`}
             alt={user?.name || 'User'}
             className="h-9 w-9 rounded-xl border border-[color:rgb(var(--color-primary-rgb)/0.36)] object-cover shadow-[0_10px_22px_-16px_rgb(0_0_0/0.55)]"
@@ -272,7 +272,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMobile }) => {
       className="mx-auto mt-2 flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-[color:rgb(var(--color-primary-rgb)/0.3)] bg-[color:rgb(var(--color-surface-rgb)/0.58)] shadow-[0_12px_24px_-18px_rgb(var(--color-primary-rgb)/0.5)]"
       aria-label={dir === 'rtl' ? 'حسابي' : 'My account'}
     >
-      <img
+      <img decoding="async"
         src={user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || user?.email || 'User')}&background=random`}
         alt={user?.name || 'User'}
         className="h-full w-full object-cover"

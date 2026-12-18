@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../ui/Button';
-import brandIconImage from '../../assets/ms-removebg-preview.png';
+import { logoImage as brandIconImage } from '../../assets/optimized';
 
 const stylesBySize = {
   xs: {

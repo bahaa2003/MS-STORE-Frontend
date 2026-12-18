@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 
+// Container is max-w-5xl (1024px); pick the smallest candidate that still covers it.
+const HERO_SIZES = '(min-width: 1024px) 1024px, 100vw';
+
 const HeroSlider = ({ slides }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const { i18n } = useTranslation();
@@ -39,7 +42,7 @@ const HeroSlider = ({ slides }) => {
       <section className="relative overflow-hidden rounded-[1.35rem] border border-[color:rgb(var(--color-border-rgb)/0.64)] bg-[color:rgb(var(--color-card-rgb)/0.68)] shadow-[var(--shadow-subtle)] sm:rounded-[1.65rem]">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.14),transparent_32%)]" />
         <div className="relative aspect-[16/6] sm:aspect-[18/7]">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={slide.id}
               initial={{ opacity: 0, scale: 1.02 }}
@@ -49,15 +52,23 @@ const HeroSlider = ({ slides }) => {
               className="absolute inset-0"
             >
               <SlideFrame {...slideFrameProps} className="block h-full w-full">
-                <img
-                  src={slide.image}
-                  alt={slide.alt || ''}
-                  loading="eager"
-                  decoding="async"
-                  fetchPriority="high"
-                  sizes="100vw"
-                  className="h-full w-full object-cover"
-                />
+                <picture>
+                  {slide.imageAvifSrcSet ? (
+                    <source type="image/avif" srcSet={slide.imageAvifSrcSet} sizes={HERO_SIZES} />
+                  ) : null}
+                  <img
+                    src={slide.image}
+                    srcSet={slide.imageSrcSet || undefined}
+                    sizes={slide.imageSrcSet ? HERO_SIZES : '100vw'}
+                    width={slide.imageWidth || undefined}
+                    height={slide.imageHeight || undefined}
+                    alt={slide.alt || ''}
+                    loading={currentSlide === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    fetchPriority={currentSlide === 0 ? 'high' : 'auto'}
+                    className="h-full w-full object-cover"
+                  />
+                </picture>
               </SlideFrame>
             </motion.div>
           </AnimatePresence>

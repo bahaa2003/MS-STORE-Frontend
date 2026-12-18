@@ -210,7 +210,7 @@ const OrderDetailsDrawer = ({
                         <div className="flex items-start gap-3">
                           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[1rem] border border-[color:rgb(var(--color-border-rgb)/0.92)] bg-[color:rgb(var(--color-card-rgb)/0.82)]">
                             {order.productImage ? (
-                              <img src={order.productImage} alt={order.productName} decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                              <img loading="lazy" src={order.productImage} alt={order.productName} decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center text-[var(--color-muted)]">
                                 <Package className="h-5 w-5" />

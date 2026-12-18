@@ -9,9 +9,7 @@ import HeroSlider from '../components/home/HeroSlider';
 import CategoryCard from '../components/home/CategoryCard';
 import ProductSearchBar from '../components/products/ProductSearchBar';
 import StoreFooter from '../components/home/StoreFooter';
-import slideOneHeroImage from '../assets/سلايد 1.jpg';
-import slideTwoHeroImage from '../assets/سلايد 2.jpg';
-import slideThreeHeroImage from '../assets/سلايد 3.jpg';
+import { heroSlideImages } from '../assets/optimized';
 import {
   createStorefrontCategories,
   createStorefrontProducts,
@@ -37,9 +35,9 @@ const Dashboard = () => {
   }, [loadProducts]);
 
   const heroSlides = useMemo(() => ([
-    { id: 'landing-slide-1', image: slideOneHeroImage, title: '' },
-    { id: 'landing-slide-2', image: slideTwoHeroImage, title: '', href: WHATSAPP_COMMUNITY_LINK },
-    { id: 'landing-slide-3', image: slideThreeHeroImage, title: '' },
+    { id: 'landing-slide-1', ...heroSlideImages[0], title: '' },
+    { id: 'landing-slide-2', ...heroSlideImages[1], title: '', href: WHATSAPP_COMMUNITY_LINK },
+    { id: 'landing-slide-3', ...heroSlideImages[2], title: '' },
   ]), []);
 
   const storefrontProducts = useMemo(

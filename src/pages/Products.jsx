@@ -526,7 +526,7 @@ const Products = () => {
                 </button>
                 <div className="flex items-center gap-3 rounded-[1.4rem] border border-[color:rgb(var(--color-border-rgb)/0.5)] bg-[color:rgb(var(--color-card-rgb)/0.64)] px-4 py-3 shadow-sm backdrop-blur-xl">
                   {activeSub.image && (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={activeSub.image}
                       alt={activeSub.title}
                       className="h-10 w-10 rounded-xl object-cover"

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '../ui/Button';
+import { getResponsiveSrcSet } from '../../utils/responsiveImage';
 
 const CategoryCard = ({
   category,
@@ -25,6 +26,8 @@ const CategoryCard = ({
           {imageSrc ? (
             <img
               src={imageSrc}
+
+              srcSet={category?.imageSrcSet || getResponsiveSrcSet(imageSrc)}
               alt={displayName}
               loading="lazy"
               decoding="async"
@@ -71,6 +74,8 @@ const CategoryCard = ({
           <span className="pointer-events-none absolute inset-x-5 top-1/2 z-10 h-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(var(--color-primary-rgb)/0.18),rgb(var(--color-primary-rgb)/0.07)_42%,transparent_72%)] blur-xl" />
           <img
             src={category.image}
+
+            srcSet={category.imageSrcSet || getResponsiveSrcSet(category.image)}
             alt={displayName}
             loading="lazy"
             decoding="async"

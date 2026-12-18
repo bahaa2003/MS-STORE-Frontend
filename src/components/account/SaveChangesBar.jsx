@@ -14,7 +14,7 @@ const SaveChangesBar = ({
   cleanHint
 }) => {
   return (
-    <div className="sticky bottom-3 z-30 pt-3">
+    <div className="save-bar-sticky sticky bottom-3 z-30 pt-3">
       <AnimatePresence mode="wait">
         <motion.div
           key={isDirty ? 'dirty' : 'clean'}

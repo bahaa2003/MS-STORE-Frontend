@@ -532,7 +532,7 @@ const AdminPaymentMethods = () => {
             <div className={`flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between ${isRTL ? 'lg:flex-row-reverse' : ''}`}>
               <div className={`flex min-w-0 items-start gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
                 {group.image ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={resolveImageUrl(group.image)}
                     alt={group.name}
                     className="h-12 w-12 shrink-0 rounded-xl border border-[color:rgb(var(--color-border-rgb)/0.8)] object-cover"
@@ -600,7 +600,7 @@ const AdminPaymentMethods = () => {
                   <div className={`flex items-start justify-between gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
                     <div className={`flex min-w-0 gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
                       {method.image ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={resolveImageUrl(method.image)}
                           alt={method.name}
                           className="h-14 w-14 shrink-0 rounded-2xl border border-[color:rgb(var(--color-border-rgb)/0.8)] object-cover"
