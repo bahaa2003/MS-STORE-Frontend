@@ -2722,6 +2722,12 @@ const realApi = {
     },
   },
 
+  // ── Maintenance mode (public status, admin-only toggle) ──────────────────
+  maintenance: {
+    getStatus: async () => unwrap(await http.get('/maintenance/status', { headers: { 'Cache-Control': 'no-cache' } })),
+    setEnabled: async (enabled) => unwrap(await http.patch('/maintenance/status', { enabled })),
+  },
+
   // ── Groups ───────────────────────────────────────────────────────────────
   groups: {
     list: async () => {

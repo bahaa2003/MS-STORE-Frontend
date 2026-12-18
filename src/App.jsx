@@ -8,6 +8,7 @@ import AdminBottomNav from './components/layout/AdminBottomNav';
 import RouteWarmup from './components/app/RouteWarmup';
 import SessionBootstrap from './components/app/SessionBootstrap';
 import SecurityBridge from './components/app/SecurityBridge';
+import MaintenanceBoundary from './components/app/MaintenanceBoundary';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -432,10 +433,12 @@ function App() {
           <RouteWarmup />
           <BrowserRouter>
             <SecurityBridge />
-            <AnimatedAppRoutes />
-            <MobileBottomNav />
-            <AdminBottomNav />
-            <FloatingWhatsApp />
+            <MaintenanceBoundary>
+              <AnimatedAppRoutes />
+              <MobileBottomNav />
+              <AdminBottomNav />
+              <FloatingWhatsApp />
+            </MaintenanceBoundary>
           </BrowserRouter>
         </ToastProvider>
       </LanguageProvider>

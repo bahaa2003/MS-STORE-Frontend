@@ -28,6 +28,7 @@ import useSystemStore from '../store/useSystemStore';
 import apiClient from '../services/client';
 import DashboardHeader from '../components/admin-dashboard/DashboardHeader';
 import StatsGrid from '../components/admin-dashboard/StatsGrid';
+import MaintenanceControl from '../components/app/MaintenanceControl';
 import RecentOrdersSection from '../components/admin-dashboard/RecentOrdersSection';
 import ManualTopupsSection from '../components/admin-dashboard/ManualTopupsSection';
 import TargetRequestsReviewSection from '../components/admin-dashboard/TargetRequestsReviewSection';
@@ -1109,6 +1110,8 @@ const AdminDashboard = () => {
       </div>
 
       <StatsGrid stats={stats} isLoading={isLoadingDashboardStats} />
+
+      {String(user?.role || '').toUpperCase() === 'ADMIN' ? <MaintenanceControl /> : null}
 
       <div className="mx-auto grid w-full max-w-[80rem] place-items-center gap-4 xl:grid-cols-2 xl:place-items-stretch xl:gap-5">
         <div className="w-full space-y-4 md:space-y-6">
