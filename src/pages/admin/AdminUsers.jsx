@@ -1116,6 +1116,11 @@ const AdminUsers = () => {
                 <p className="mt-0.5 text-xs font-semibold text-[var(--color-text)]">{selectedUser?.verified ? 'مفعل' : 'بانتظار التأكيد'}</p>
               </div>
             </div>
+            {canManageUsers && selectedUser?.id && filter !== 'deleted' && String(selectedUser?.role || '').toUpperCase() === 'CUSTOMER' ? (
+              <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => navigate(`/admin/users/${encodeURIComponent(selectedUser.id)}/products`, { state: { userName: selectedUser.name || selectedUser.email } })}>
+                إدارة منتجات المستخدم وأسعاره
+              </Button>
+            ) : null}
           </div>
 
           {canConfirmAccounts && filter !== 'deleted' && (isPendingAccountStatus(selectedUser?.status) || isApprovedAccountStatus(selectedUser?.status) || isRejectedAccountStatus(selectedUser?.status)) && (

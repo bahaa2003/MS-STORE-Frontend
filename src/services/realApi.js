@@ -2305,6 +2305,11 @@ const realApi = {
 
   // ── Users (Admin) ────────────────────────────────────────────────────────
   users: {
+    // Per-customer product visibility / API visibility / custom price (admin)
+    listProductVisibility: async (userId) => unwrap(await http.get(`/admin/users/${encodeURIComponent(userId)}/product-visibility`)),
+    setProductVisibility: async (userId, productId, hidden) => unwrap(await http.patch(`/admin/users/${encodeURIComponent(userId)}/product-visibility/${encodeURIComponent(productId)}`, { hidden })),
+    setUserProductApiVisibility: async (userId, productId, hidden) => unwrap(await http.patch(`/admin/users/${encodeURIComponent(userId)}/product-api-visibility/${encodeURIComponent(productId)}`, { hidden })),
+    setUserProductPrice: async (userId, productId, priceOverride) => unwrap(await http.patch(`/admin/users/${encodeURIComponent(userId)}/product-price/${encodeURIComponent(productId)}`, { priceOverride })),
     listFinancialEvidenceReviews: async (accountId) => unwrap(await http.get('/admin/financial-evidence-reviews', { params: { accountId } })),
     openFinancialEvidenceReview: async (data) => unwrap(await http.post('/admin/financial-evidence-reviews', data)),
     decideFinancialEvidenceReview: async (id, data) => unwrap(await http.post(`/admin/financial-evidence-reviews/${id}/decision`, data)),
