@@ -112,6 +112,17 @@ const getDetailsMetricTone = (value) => (
     : ''
 );
 
+// Explains WHY a currency change was refused (the backend protections are intentional).
+const CURRENCY_CHANGE_ERRORS = {
+  EMERGENCY_FREEZE: 'العمليات المالية موقوفة حاليًا (وضع الطوارئ) على السيرفر. يجب رفعه من إعدادات السيرفر بعد المراجعة.',
+  CURRENCY_CONVERSION_RECONCILIATION_REQUIRED: 'تحويل العملة غير مفعّل على السيرفر (CURRENCY_CONVERSION_ENABLED). يجب تفعيله من إعدادات السيرفر.',
+  CONVERSION_INDEX_UNAVAILABLE: 'فهارس سجل التحويل غير جاهزة على قاعدة البيانات. شغّل فحص الجاهزية على السيرفر.',
+  CONVERSION_EVIDENCE_INVALID: 'بيانات رصيد هذا الحساب تحتاج تسوية قبل تحويل العملة (رصيد/حد ائتمان/عملة غير صالحة).',
+  CONVERSION_RATE_INVALID: 'سعر إحدى العملتين غير متاح أو العملة غير مفعّلة.',
+  REAUTH_REQUIRED: 'انتهت مهلة التأكيد. أعد المحاولة وأدخل كود التحقق.',
+};
+const describeCurrencyChangeError = (error) => CURRENCY_CHANGE_ERRORS[error?.code] || error?.message || 'تعذر تحديث العملة.';
+
 const AdminUsers = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -460,7 +471,7 @@ const AdminUsers = () => {
         getUserWallet(selectedUser.id, { force: true }),
       ]);
     } catch (error) {
-      addToast(error?.message || 'تعذر تحديث العملة.', 'error');
+      addToast(describeCurrencyChangeError(error), 'error');
     }
   };
 
