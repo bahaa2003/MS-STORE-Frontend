@@ -4,6 +4,7 @@ import { Bell, Coins, CreditCard, Globe, KeyRound, LayoutDashboard, LogOut, Pale
 import { useNavigate } from 'react-router-dom';
 import SettingsSection from '../components/settings/SettingsSection';
 import SettingsItem from '../components/settings/SettingsItem';
+import AdminDevices from '../components/settings/AdminDevices';
 import ConfirmDialog from '../components/account/ConfirmDialog';
 import Button, { cn } from '../components/ui/Button';
 import Switch from '../components/ui/Switch';
@@ -289,14 +290,16 @@ const Settings = () => {
             action={text.open}
             onClick={() => openFromSettings('/account-security')}
           />
-          <SettingsItem
-            icon={LogOut}
-            title={text.logoutAllDevices}
-            description={text.logoutAllDevicesDescription}
-            action={text.active}
-            destructive
-            onClick={handlePlaceholderSecurityAction}
-          />
+          {['admin', 'supervisor'].includes(String(user?.role || '').toLowerCase()) ? <AdminDevices english={isEnglish} /> : (
+            <SettingsItem
+              icon={LogOut}
+              title={text.logoutAllDevices}
+              description={text.logoutAllDevicesDescription}
+              action={text.active}
+              destructive
+              onClick={handlePlaceholderSecurityAction}
+            />
+          )}
         </SettingsSection>
       </motion.section>
 

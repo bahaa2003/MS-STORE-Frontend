@@ -1847,6 +1847,9 @@ const realApi = {
       return { user, token };
     },
 
+    listSessions: async () => unwrap(await http.get('/auth/sessions')),
+    revokeSession: async (id) => unwrap(await http.delete('/auth/sessions/' + encodeURIComponent(id))),
+
     getProfile: async (_userId) => {
       // Prefer the self-profile endpoint used elsewhere in this adapter.
       // Some deployments don't expose `/me` but do expose `/users/me`.
