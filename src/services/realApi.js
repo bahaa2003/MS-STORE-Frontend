@@ -22,7 +22,14 @@ import {
 // ─── Axios instance ──────────────────────────────────────────────────────────
 
 import { resolveImageUrl } from '../utils/imageUrl';
+import { resolveUserAvatar } from '../utils/avatar';
 import { optimizeImageFile } from '../utils/imageOptimization';
+
+// Client-side idempotency key for referral payouts (backend accepts 8-128 chars of [A-Za-z0-9._:-]).
+const createClientIdempotencyKey = () => (
+  globalThis.crypto?.randomUUID?.()
+  || `payout-${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+);
 
 /** Upload statuses where the server may have refused the optimised copy. */
 const OPTIMIZED_UPLOAD_RETRY_STATUSES = [400, 415, 422];

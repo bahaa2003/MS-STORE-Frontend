@@ -111,7 +111,7 @@ const useOrderStore = create((set, get) => ({
             return nextOrders;
           })
           .catch((_error) => {
-            if (!hasOrders || ordersLastLoadedScope !== scope) {
+            if (!hasOrders || get().ordersLastLoadedScope !== scope) {
               const fallbackOrders = userId
                 ? mockOrders.filter((entry) => entry.userId === userId)
                 : mockOrders;

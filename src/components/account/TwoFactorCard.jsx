@@ -9,6 +9,7 @@ import ConfirmDialog from './ConfirmDialog';
 import { useToast } from '../ui/Toast';
 import { useLanguage } from '../../context/LanguageContext';
 import apiClient from '../../services/client';
+import { getHttpErrorMessage } from '../../utils/httpAuthError';
 import useAuthStore from '../../store/useAuthStore';
 
 const STATUS = {
@@ -297,7 +298,7 @@ const TwoFactorCard = ({ email, twoFactorEnabled = false, emailChangedPending = 
         <button type="button" disabled={isDisabling} className="my-3 rounded border px-3 py-2" onClick={async () => {
           setIsDisabling(true);
           try { const result=await apiClient.auth.requestGoogleMfaDisable(); setDisableRequestId(result.requestId); setDisableOtp(''); addToast('Confirmation code sent to your verified email.', 'success'); }
-          catch(error) { addToast(getReadableErrorMessage(error, 'Use your password, or retry the email confirmation for a Google account without a password.', {language}), 'error'); }
+          catch(error) { addToast(getHttpErrorMessage(error) || 'Use your password, or retry the email confirmation for a Google account without a password.', 'error'); }
           finally { setIsDisabling(false); }
         }}>Google account without password: send confirmation code</button>
         {disableRequestId && <Input label="Email code to disable MFA" value={disableOtp} onChange={event=>setDisableOtp(event.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" />}
