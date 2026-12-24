@@ -1,0 +1,392 @@
+/*
+ * Christmas & New Year — "midnight & gold".
+ * Palette: midnight #100b0c, champagne gold #e0b45a / #b67c18, wine #6d0f1d, ivory #f4ead6.
+ * Everything in the global layer is pointer-events: none and never covers content.
+ */
+
+.xmas-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* ── Snow: soft round flakes in three depths ───────────────────────── */
+.xmas-flake {
+  position: absolute;
+  top: -4vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #ffffff 0 35%, rgb(255 255 255 / 0.55) 60%, transparent 72%);
+  opacity: var(--op);
+  filter: blur(var(--blur));
+  will-change: transform;
+  animation: xmas-fall var(--dur) linear var(--delay) infinite;
+}
+html:not(.dark) .xmas-flake {
+  background: radial-gradient(circle at 40% 38%, #ffffff 0 30%, rgb(196 214 232 / 0.9) 58%, transparent 72%);
+  box-shadow: 0 0 0 0.5px rgb(120 150 180 / 0.25);
+}
+@keyframes xmas-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--drift), 55vh, 0); }
+  100% { transform: translate3d(0, 110vh, 0); }
+}
+
+/* ── Fairy lights: fine gold wire, warm lights that breathe ────────── */
+.xmas-garland {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 26px;
+}
+.xmas-wire {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 20px;
+  color: rgb(182 124 24 / 0.55);
+}
+.dark .xmas-wire { color: rgb(224 180 90 / 0.42); }
+.xmas-light {
+  position: absolute;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #ffffff 0 22%, #fff1cc 48%, #f3cf86 100%);
+  box-shadow: 0 0 6px 1px rgb(255 226 160 / 0.85), 0 0 14px 3px rgb(255 205 120 / 0.35);
+  animation: xmas-breathe 3.2s ease-in-out var(--delay) infinite;
+}
+.xmas-light.is-gold {
+  background: radial-gradient(circle at 38% 34%, #fff6dc 0 20%, #e0b45a 55%, #b67c18 100%);
+  box-shadow: 0 0 6px 1px rgb(224 180 90 / 0.8), 0 0 14px 3px rgb(224 180 90 / 0.3);
+}
+.xmas-light::before {
+  /* tiny cap where the light meets the wire */
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 1.5px;
+  width: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: #8a6220;
+}
+@keyframes xmas-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ── Tree in the free corner (desktop only) ─────────────────────────── */
+.xmas-corner {
+  position: absolute;
+  bottom: 10px;
+  inset-inline-end: 84px;
+  opacity: 0.95;
+  filter: drop-shadow(0 10px 16px rgb(16 11 12 / 0.35)) drop-shadow(0 0 18px rgb(224 180 90 / 0.18));
+}
+
+/* Quiet gold glow on the main header panel */
+[data-season='christmas'] .app-shell-header-panel {
+  box-shadow:
+    0 14px 38px -28px rgb(224 180 90 / 0.75),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* ── Santa hat on the logo ──────────────────────────────────────────── */
+.xmas-hat {
+  position: absolute;
+  /* sits on the top-left edge of the logo; each site can fine-tune .xmas-hat */
+  top: -0.4rem;
+  left: 0.62rem;
+  width: 1.4rem;
+  height: 1.15rem;
+  transform: rotate(-20deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1.5px 1.5px rgb(16 11 12 / 0.35));
+}
+
+/* ── Greeting banner ────────────────────────────────────────────────── */
+.xmas-banner {
+  --gold: #e0b45a;
+  --gold-deep: #b67c18;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(224 180 90 / 0.38);
+  padding: 1rem 1.15rem;
+  color: #f7efe1;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(224 180 90 / 0.16), transparent 46%),
+    radial-gradient(90% 120% at 100% 100%, rgb(109 15 29 / 0.45), transparent 55%),
+    linear-gradient(135deg, #1b1112 0%, #100b0c 55%, #1d0f10 100%);
+  box-shadow: 0 24px 48px -34px rgb(16 11 12 / 0.95), inset 0 1px 0 rgb(255 241 204 / 0.08);
+}
+.xmas-banner::before {
+  /* gold hairline across the top */
+  content: '';
+  position: absolute;
+  inset: 0 8% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(251 231 176 / 0.85), transparent);
+  pointer-events: none;
+}
+.xmas-banner::after {
+  /* a slow sheen that crosses the card now and then */
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -30%;
+  z-index: -1;
+  width: 30%;
+  transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgb(255 241 204 / 0.07), transparent);
+  animation: xmas-sheen 9s ease-in-out 1.5s infinite;
+  pointer-events: none;
+}
+@keyframes xmas-sheen {
+  0%, 70% { left: -30%; }
+  100% { left: 130%; }
+}
+.xmas-banner__emblem {
+  position: relative;
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0.45rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, rgb(224 180 90 / 0.16), rgb(16 11 12 / 0.2) 70%);
+  box-shadow: inset 0 0 0 1px rgb(224 180 90 / 0.45), 0 0 0 4px rgb(224 180 90 / 0.06);
+}
+.xmas-banner__body { min-width: 0; flex: 1; }
+.xmas-banner__eyebrow {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.xmas-banner[dir='rtl'] .xmas-banner__eyebrow { letter-spacing: 0.02em; }
+.xmas-banner__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin-top: 0.1rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #fbf4e6;
+}
+.xmas-banner[dir='rtl'] .xmas-banner__title { font-family: 'El Messiri', 'Cairo', system-ui, sans-serif; }
+.xmas-banner__year {
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff3cf 0%, #e0b45a 55%, #b67c18 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.xmas-banner__text {
+  margin-top: 0.2rem;
+  max-width: 62ch;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: rgb(247 239 225 / 0.74);
+}
+.xmas-banner__baubles {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 4.4rem;
+  display: flex;
+  gap: 1.1rem;
+  pointer-events: none;
+}
+.xmas-banner__baubles i {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: var(--h);
+  background: linear-gradient(180deg, rgb(224 180 90 / 0.15), rgb(224 180 90 / 0.7));
+}
+.xmas-banner__baubles i::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: -5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6dc 0 14%, #e0b45a 48%, #8a5a12 100%);
+  box-shadow: 0 2px 6px rgb(16 11 12 / 0.45);
+}
+.xmas-banner__close {
+  position: relative;
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  place-items: center;
+  align-self: flex-start;
+  border-radius: 999px;
+  border: 1px solid rgb(224 180 90 / 0.3);
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(247 239 225 / 0.8);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.xmas-banner__close:hover { background: rgb(224 180 90 / 0.14); color: #fff; border-color: rgb(224 180 90 / 0.55); }
+.xmas-banner__close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Light theme: ivory card, same gold details. */
+html:not(.dark) .xmas-banner {
+  color: #2a1a12;
+  border-color: rgb(182 124 24 / 0.35);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(224 180 90 / 0.2), transparent 46%),
+    radial-gradient(90% 120% at 100% 100%, rgb(109 15 29 / 0.07), transparent 55%),
+    linear-gradient(135deg, #fffaf1 0%, #fbf3e4 60%, #f6ead6 100%);
+  box-shadow: 0 20px 40px -32px rgb(110 70 10 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+html:not(.dark) .xmas-banner__eyebrow { color: #9a6512; }
+html:not(.dark) .xmas-banner__title { color: #221510; }
+html:not(.dark) .xmas-banner__year { background-image: linear-gradient(180deg, #d7a440 0%, #b67c18 55%, #845510 100%); }
+html:not(.dark) .xmas-banner__text { color: rgb(42 26 18 / 0.72); }
+html:not(.dark) .xmas-banner__emblem {
+  background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.9), rgb(224 180 90 / 0.14) 75%);
+  box-shadow: inset 0 0 0 1px rgb(182 124 24 / 0.4), 0 0 0 4px rgb(182 124 24 / 0.06);
+}
+html:not(.dark) .xmas-banner__close { color: #5b3d1c; background: rgb(255 255 255 / 0.6); border-color: rgb(182 124 24 / 0.3); }
+html:not(.dark) .xmas-banner__close:hover { background: rgb(224 180 90 / 0.18); color: #2a1a12; }
+html:not(.dark) .xmas-banner::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent); }
+
+@media (max-width: 639px) {
+  .xmas-banner { gap: 0.7rem; padding: 0.85rem 0.8rem; border-radius: 1.1rem; }
+  .xmas-banner__emblem { width: 3.1rem; height: 3.1rem; padding: 0.35rem; }
+  .xmas-banner__title { font-size: 0.95rem; }
+  .xmas-banner__year { font-size: 1.08rem; }
+  .xmas-banner__text { font-size: 0.72rem; line-height: 1.6; }
+  .xmas-banner__baubles { inset-inline-end: 3.9rem; gap: 0.8rem; }
+  .xmas-banner__baubles i:last-child { display: none; }
+}
+
+/* ── Mobile bottom bar: the year in bold 3D gold, a Christmas house for Home ── */
+/* Grid-based bars get 2 rows (icon / label); flex bars ignore this. */
+[data-season='christmas'] .mobile-bottom-nav__panel:has(.xmas-navitem) {
+  border-top-color: rgb(224 180 90 / 0.5);
+  box-shadow: 0 -1px 0 rgb(224 180 90 / 0.18), 0 -10px 28px -14px rgb(224 26 53 / 0.45);
+}
+.mobile-bottom-nav__item.xmas-navitem {
+  grid-template-rows: 2.5rem 0.6875rem;
+  gap: 0.1rem;
+}
+.xmas-navicon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.3rem;
+  height: 2.3rem;
+  align-self: center;
+  margin-bottom: 0.2rem;
+  border-radius: 999px;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+/* The page you are on: a glossy red pill behind its digit, with a small twinkle. */
+.xmas-navicon.is-active {
+  background: radial-gradient(ellipse at 50% 22%, #ff7a88 0%, #e3203b 42%, #a30d24 78%, #7a0718 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -3px 6px rgb(70 0 10 / 0.45),
+    0 0 0 1px rgb(255 255 255 / 0.12),
+    0 7px 16px -6px rgb(227 32 59 / 0.85);
+}
+.xmas-navicon.is-active::after {
+  content: '';
+  position: absolute;
+  top: 0.12rem;
+  inset-inline-end: 0.45rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: #fffbe8;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 2px #fff);
+  animation: xmas-twinkle 2.6s ease-in-out infinite;
+}
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+/* Digit: solid gold body with a stepped dark edge (3D), a glossy gradient face on top. */
+.xmas-navdigit {
+  position: relative;
+  display: inline-block;
+  font-family: 'Russo One', 'Orbitron', 'Poppins', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 2.05rem;
+  line-height: 1;
+  color: #d48a0f;
+  -webkit-text-stroke: 1px #4f2700;
+  text-shadow:
+    0 1px 0 #b26c03,
+    0 2px 0 #8d5200,
+    0 3px 0 #6c3c00,
+    0 4px 0 #4f2a00,
+    0 6px 8px rgb(0 0 0 / 0.5);
+  transform: translateY(-2px);
+}
+.xmas-navdigit::after {
+  content: attr(data-digit);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #fffbe2 0%, #ffe68a 26%, #f8c23c 52%, #e39a12 74%, #b86a00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px #4f2700;
+  text-shadow: none;
+}
+html:not(.dark) .xmas-navdigit {
+  text-shadow: 0 1px 0 #b26c03, 0 2px 0 #8d5200, 0 3px 0 #6c3c00, 0 4px 0 #4f2a00, 0 5px 7px rgb(80 40 0 / 0.3);
+}
+.xmas-navicon.is-active .xmas-navdigit { transform: translateY(-2px) scale(1.04); }
+.xmas-navhouse {
+  width: 2.65rem;
+  height: 2.45rem;
+  margin-top: -0.15rem;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.45));
+}
+html:not(.dark) .xmas-navhouse { filter: drop-shadow(0 2px 3px rgb(90 40 0 / 0.35)); }
+.xmas-navicon.is-active .xmas-navhouse { width: 2.3rem; height: 2.15rem; margin-top: 0; }
+.xmas-navitem .mobile-bottom-nav__item-label { opacity: 0.85; font-weight: 800; }
+.xmas-navitem.is-active .mobile-bottom-nav__item-label { opacity: 1; color: #ff5a6c; }
+html:not(.dark) .xmas-navitem.is-active .mobile-bottom-nav__item-label { color: #c8102e; }
+
+/* Light devices and reduced motion: keep the look, drop the motion. */
+.performance-lite .xmas-flake,
+.performance-lite .xmas-light,
+.performance-lite .xmas-banner::after,
+.performance-lite .xmas-navicon.is-active::after {
+  animation: none;
+}
+.performance-lite .xmas-flake { top: var(--rest); }
+@media (prefers-reduced-motion: reduce) {
+  .xmas-flake, .xmas-light, .xmas-banner::after, .xmas-navicon.is-active::after { animation: none; }
+  .xmas-flake { top: var(--rest); }
+}
+
+/* MS: tab labels sit at the bottom of each tab (absolute); keep the Christmas icon above them. */
+.mobile-bottom-nav__item.xmas-navitem { justify-content: flex-start; padding-top: 0.2rem; }
+.mobile-bottom-nav__item.xmas-navitem .mobile-bottom-nav__item-label { bottom: 0.3rem; font-size: 0.58rem; }

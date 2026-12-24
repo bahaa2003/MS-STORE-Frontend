@@ -23,6 +23,7 @@ import {
   ACCOUNT_VERIFICATION_ROUTE,
 } from './utils/accountStatus';
 import useAuthStore from './store/useAuthStore';
+import { ChristmasLayer } from './components/seasonal/Christmas';
 
 const Layout = lazy(() => import('./components/layout/Layout'));
 const Auth = lazy(() => import('./pages/Auth'));
@@ -509,6 +510,7 @@ function App() {
               <AdminBottomNav />
               <FloatingWhatsApp />
             </MaintenanceBoundary>
+            <ChristmasLayer />
           </BrowserRouter>
         </ToastProvider>
       </LanguageProvider>

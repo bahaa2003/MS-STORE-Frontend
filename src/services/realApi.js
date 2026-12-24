@@ -3130,6 +3130,9 @@ const realApi = {
   },
 
   platformTheme: {
+    getSeasonal: async () => unwrap(await http.get('/theme/seasonal')),
+    getSeasonalAdmin: async () => unwrap(await http.get('/admin/theme/seasonal')),
+    saveSeasonal: async (body) => unwrap(await http.put('/admin/theme/seasonal', body)),
     getPublished: async () => unwrap(await http.get('/theme/published')),
     getSettings: async () => unwrap(await http.get('/admin/theme/settings')),
     getPresets: async () => unwrap(await http.get('/admin/theme/presets')),

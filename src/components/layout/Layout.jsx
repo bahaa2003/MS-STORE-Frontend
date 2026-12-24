@@ -15,6 +15,7 @@ import {
   isSidebarRootPath,
   registerVisitedPath,
 } from '../../utils/navigation';
+import { ChristmasBanner } from '../seasonal/Christmas';
 
 const Layout = ({ children = null }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -165,6 +166,7 @@ const Layout = ({ children = null }) => {
 
         <main className={`min-w-0 flex-1 overflow-x-hidden px-3 py-5 sm:px-4 md:px-6 md:py-6 lg:px-8 lg:py-8 ${isHomePage ? 'scrollbar-hide' : ''} ${isCustomerDashboard ? '!pt-0 sm:!pt-0 md:!pt-0 lg:!pt-0' : ''}`}>
           <div className="mx-auto w-full min-w-0 max-w-[var(--shell-max-width)] animate-[page-fade-in_0.35s_ease-out]">
+            {!path.startsWith('/admin') ? <ChristmasBanner ar={dir === 'rtl'} /> : null}
             {children || <Outlet />}
           </div>
         </main>

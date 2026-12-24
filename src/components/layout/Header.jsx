@@ -10,6 +10,7 @@ import BrandMark from './BrandMark';
 import { formatWalletAmount } from '../../utils/storefront';
 import { getDefaultRouteForRole, isAdminRole, isSupervisorRole } from '../../utils/authRoles';
 import { cn } from '../ui/Button';
+import { ChristmasHat } from '../seasonal/Christmas';
 
 const Header = ({ toggleSidebar }) => {
   const navigate = useNavigate();
@@ -177,7 +178,7 @@ const Header = ({ toggleSidebar }) => {
             >
               <span className="sm:hidden flex min-w-0 items-center gap-1">
                 <span className="scale-[0.78] min-[380px]:scale-[0.86]">
-                  <BrandMark size="xs" compact showCaption={false} />
+                  <span className="relative inline-flex"><BrandMark size="xs" compact showCaption={false} /><ChristmasHat /></span>
                 </span>
                 <span className="header-mobile-brand inline-flex max-w-[5.2rem] items-baseline gap-0.5 leading-none">
                   <span className="header-mobile-brand-store text-[0.56rem] font-extrabold tracking-[0.12em] text-[color:rgb(var(--color-text-secondary)/0.72)]">
@@ -189,7 +190,7 @@ const Header = ({ toggleSidebar }) => {
                 </span>
               </span>
               <span className="hidden sm:block">
-                <BrandMark size="xs" showCaption={false} />
+                <span className="relative inline-flex"><BrandMark size="xs" showCaption={false} /><ChristmasHat /></span>
               </span>
             </button>
           </div>
