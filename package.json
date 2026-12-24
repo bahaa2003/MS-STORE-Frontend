@@ -11,7 +11,8 @@
     "generate:favicons": "node scripts/generate-favicons.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:image-optimization": "node --test src/utils/imageOptimization/encodeImage.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

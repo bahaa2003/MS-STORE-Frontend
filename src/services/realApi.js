@@ -22,6 +22,33 @@ import {
 // ─── Axios instance ──────────────────────────────────────────────────────────
 
 import { resolveImageUrl } from '../utils/imageUrl';
+import { optimizeImageFile } from '../utils/imageOptimization';
+
+/** Upload statuses where the server may have refused the optimised copy. */
+const OPTIMIZED_UPLOAD_RETRY_STATUSES = [400, 415, 422];
+
+/**
+ * Send an optimised copy of `file`; if the server refuses it as invalid,
+ * send the original once. Only for idempotent upload endpoints.
+ */
+const sendOptimizedImage = async (file, profileName, send) => {
+  const optimizedFile = await optimizeImageFile(file, profileName);
+  try {
+    return await send(optimizedFile);
+  } catch (error) {
+    const status = error?.status ?? error?.response?.status;
+    if (optimizedFile === file || !OPTIMIZED_UPLOAD_RETRY_STATUSES.includes(status)) throw error;
+    return send(file);
+  }
+};
+
+/** Target-app icons use the category profile before the multipart body is built. */
+const withOptimizedTargetAppImage = async (payload = {}) => {
+  const image = payload.imageFile || payload.file || payload.image;
+  if (!isFileLike(image)) return payload;
+  const optimized = await optimizeImageFile(image, 'category');
+  return optimized === image ? payload : { ...payload, imageFile: optimized, file: null, image: null };
+};
 import { getAccountAccessRoute, normalizeAccountStatus } from '../utils/accountStatus';
 import { withIdempotencyKey } from '../utils/idempotency';
 import { readReferralBridge, readReferralCodeFromSearch } from '../utils/referralCode';
@@ -2691,10 +2718,12 @@ const realApi = {
       const url = isSelf ? '/users/me/avatar' : `/admin/users/${userId}/avatar`;
 
       if (avatarFile instanceof File || avatarFile instanceof Blob) {
-        const formData = new FormData();
-        formData.append('avatar', avatarFile);
-        const res = await http.patch(url, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
+        const res = await sendOptimizedImage(avatarFile, 'avatar', (image) => {
+          const formData = new FormData();
+          formData.append('avatar', image);
+          return http.patch(url, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
         });
         return normaliseUser(unwrap(res)?.user || unwrap(res));
       }
@@ -2960,7 +2989,7 @@ const realApi = {
     createSubAgentRequest: async ({ message, proofFile }) => {
       const formData = new FormData();
       formData.append('message', String(message || '').trim());
-      if (proofFile) formData.append('proofImage', proofFile);
+      if (proofFile) formData.append('proofImage', await optimizeImageFile(proofFile, 'receipt'));
       const res = await http.post('/me/sub-agent-requests', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -3101,7 +3130,7 @@ const realApi = {
     markManualPayoutPaid: async (payoutId, { receiptFile, reference = '' } = {}) => {
       const formData = new FormData();
       if (reference) formData.append('externalTransactionReference', reference);
-      if (receiptFile) formData.append('receiptImage', receiptFile);
+      if (receiptFile) formData.append('receiptImage', await optimizeImageFile(receiptFile, 'receipt'));
       const res = await http.patch(`/admin/referral-payouts/${payoutId}/mark-paid`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -3145,11 +3174,11 @@ const realApi = {
     restoreToDraft: async (version) => unwrap(await http.post('/admin/theme/restore-draft', { version })),
     getHistory: async (page = 1) => unwrap(await http.get('/admin/theme/history', { params: { page } })),
     getSubscription: async () => unwrap(await http.get('/admin/theme/subscription')),
-    uploadMedia: async (file) => {
+    uploadMedia: async (file) => unwrap(await sendOptimizedImage(file, 'themeMedia', (image) => {
       const formData = new FormData();
-      formData.append('image', file);
-      return unwrap(await http.post('/admin/theme/media/upload', formData));
-    },
+      formData.append('image', image);
+      return http.post('/admin/theme/media/upload', formData);
+    })),
   },
 
   maintenance: {
@@ -3557,7 +3586,7 @@ const realApi = {
 
       // ── File — must be a File/Blob for Multer to parse it into req.file
       const file = topupData.receipt || topupData.proofImage || null;
-      if (file) formData.append('receipt', file);
+      if (file) formData.append('receipt', await optimizeImageFile(file, 'receipt'));
 
       // Axios auto-sets Content-Type to multipart/form-data with boundary
       // when the body is a FormData instance. Do NOT override it.
@@ -3664,14 +3693,14 @@ const realApi = {
     },
 
     create: async (payload = {}) => {
-      const formData = buildTargetAppFormData(payload);
+      const formData = buildTargetAppFormData(await withOptimizedTargetAppImage(payload));
       const res = await http.post('/admin/target-apps', formData);
       const data = unwrap(res);
       return normaliseTargetApp(data?.app || data);
     },
 
     update: async (id, payload = {}) => {
-      const formData = buildTargetAppFormData(payload, { partial: true });
+      const formData = buildTargetAppFormData(await withOptimizedTargetAppImage(payload), { partial: true });
       const res = await http.patch(`/admin/target-apps/${id}`, formData);
       const data = unwrap(res);
       return normaliseTargetApp(data?.app || data);
@@ -3700,7 +3729,11 @@ const realApi = {
     },
 
     create: async (payload) => {
-      const formData = payload instanceof FormData ? payload : buildTargetOrderFormData(payload);
+      const proofFile = payload instanceof FormData ? null : (payload?.screenshotProof || payload?.proofImage || payload?.receipt || null);
+      const preparedPayload = proofFile
+        ? { ...payload, screenshotProof: await optimizeImageFile(proofFile, 'receipt'), proofImage: undefined, receipt: undefined }
+        : payload;
+      const formData = preparedPayload instanceof FormData ? preparedPayload : buildTargetOrderFormData(preparedPayload);
       const res = await http.post('/me/targets', formData);
       const data = unwrap(res);
       return normaliseTargetOrder(data?.order || data?.request || data);
@@ -4038,12 +4071,19 @@ const realApi = {
  * @param {File} file - The image file to upload
  * @returns {Promise<string>} The relative path (e.g. '/uploads/products/123-abc.jpg')
  */
+/** Upload categories and their optimisation profile (payments: QR codes and logos stay untouched). */
+const UPLOAD_CATEGORY_PROFILES = { products: 'product', categories: 'category' };
+
 export const uploadImage = async (category, file) => {
-  const formData = new FormData();
-  formData.append('image', file);
-  const res = await http.post(`/upload/${category}`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const send = (image) => {
+    const formData = new FormData();
+    formData.append('image', image);
+    return http.post(`/upload/${category}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  };
+  const profileName = UPLOAD_CATEGORY_PROFILES[category];
+  const res = profileName ? await sendOptimizedImage(file, profileName, send) : await send(file);
   const data = unwrap(res);
   return data?.path || '';
 };
