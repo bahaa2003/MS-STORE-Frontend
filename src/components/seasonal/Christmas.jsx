@@ -151,7 +151,7 @@ export const SantaHat = ({ className = '' }) => {
   );
 };
 
-/** The Santa hat on the logo, only while Christmas is on and the hat option is enabled. */
+/** The Winter hat on the logo, only while Christmas is on and the hat option is enabled. */
 export const ChristmasHat = ({ className = 'xmas-hat' }) => {
   const christmas = useChristmas();
   return christmas?.santaHat ? <SantaHat className={className} /> : null;
@@ -241,8 +241,8 @@ export const ChristmasLayer = () => {
 };
 
 export const christmasTitle = (christmas, ar) => (ar
-  ? `عيد ميلاد مجيد وعام سعيد ${christmas.year}`
-  : `Merry Christmas & Happy New Year ${christmas.year}`);
+  ? `عام سعيد ${christmas.year}`
+  : `Happy New Year ${christmas.year}`);
 
 /** Greeting banner shown at the top of pages; each visitor can hide it for the year. */
 export const ChristmasBanner = ({ ar = true, preview = null }) => {
@@ -272,7 +272,7 @@ export const ChristmasBanner = ({ ar = true, preview = null }) => {
       <div className="xmas-banner__body">
         <p className="xmas-banner__eyebrow">{ar ? 'تهنئة الموسم' : 'Season’s Greetings'}</p>
         <p className="xmas-banner__title">
-          <span>{ar ? 'عيد ميلاد مجيد وعام سعيد' : 'Merry Christmas & Happy New Year'}</span>
+          <span>{ar ? 'عام سعيد' : 'Happy New Year'}</span>
           <span className="xmas-banner__year" dir="ltr">{christmas.year}</span>
         </p>
         <p className="xmas-banner__text">{greeting}</p>

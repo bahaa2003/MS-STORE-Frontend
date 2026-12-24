@@ -12,7 +12,7 @@ const OPTIONS = [
   ['lights', 'أضواء ذهبية هادئة أعلى الموقع', 'Soft gold lights along the top'],
   ['gifts', 'شجرة وهدايا في ركن الشاشة (الكمبيوتر)', 'Tree and presents in the corner (desktop)'],
   ['banner', 'شريط تهنئة أعلى الصفحات', 'Greeting banner on top of pages'],
-  ['santaHat', 'قبعة بابا نويل على الشعار', 'Santa hat on the logo'],
+  ['santaHat', 'قبعة شتوية على الشعار', 'Winter hat on the logo'],
   ['navYear', 'رقم السنة في الشريط السفلي على الموبايل', 'Year digits in the mobile bottom bar'],
 ];
 
@@ -40,7 +40,7 @@ export default function SeasonalThemeControl() {
         setForm(c);
         setSaved(JSON.stringify(c));
       })
-      .catch(() => { if (active) addToast(ar ? 'تعذر تحميل إعداد الكريسماس.' : 'Could not load the Christmas setting.', 'error'); });
+      .catch(() => { if (active) addToast(ar ? 'تعذر تحميل إعداد شكل السنة الجديدة.' : 'Could not load the New Year look setting.', 'error'); });
     return () => { active = false; };
   }, [ar, addToast]);
 
@@ -58,8 +58,8 @@ export default function SeasonalThemeControl() {
       setSaved(JSON.stringify(c));
       setFromAdmin(value);
       addToast(c.enabled
-        ? (ar ? `تم تفعيل شكل الكريسماس ${c.year} 🎄` : `Christmas ${c.year} look is on 🎄`)
-        : (ar ? 'تم إيقاف شكل الكريسماس.' : 'Christmas look is off.'), 'success');
+        ? (ar ? `تم تفعيل شكل السنة الجديدة ${c.year} 🎉` : `New Year ${c.year} look is on 🎉`)
+        : (ar ? 'تم إيقاف شكل السنة الجديدة.' : 'New Year look is off.'), 'success');
     } catch (err) {
       addToast(err?.response?.data?.message || (ar ? 'تعذر الحفظ. راجع السنة والنصوص.' : 'Could not save.'), 'error');
     } finally {
@@ -79,7 +79,7 @@ export default function SeasonalThemeControl() {
         <div className="flex items-center gap-3">
           <TreeWithGifts className="h-14 w-14 shrink-0" />
           <div>
-            <h2 className="text-lg font-black">{ar ? 'شكل الكريسماس والسنة الجديدة' : 'Christmas & New Year look'}</h2>
+            <h2 className="text-lg font-black">{ar ? 'شكل السنة الجديدة' : 'New Year look'}</h2>
             <p className="mt-1 max-w-xl text-xs leading-relaxed text-white/80">
               {ar
                 ? 'زينة احتفالية فوق شكل المنصة الحالي دون تغيير الثيم: ثلج وأضواء وهدايا وتهنئة بالسنة. تظهر لكل الزوار فور الحفظ، ويمكن إيقافها من نفس الزر.'
@@ -89,7 +89,7 @@ export default function SeasonalThemeControl() {
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-black/20 px-3 py-2">
           <span className="text-sm font-black">{form.enabled ? (ar ? 'مفعّل' : 'On') : (ar ? 'متوقف' : 'Off')}</span>
-          <Switch checked={form.enabled} onChange={(v) => set({ enabled: v })} aria-label={ar ? 'تشغيل شكل الكريسماس' : 'Christmas look switch'} />
+          <Switch checked={form.enabled} onChange={(v) => set({ enabled: v })} aria-label={ar ? 'تشغيل شكل السنة الجديدة' : 'New Year look switch'} />
         </div>
       </div>
 
